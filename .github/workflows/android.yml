@@ -1,0 +1,85 @@
+# Builds the Daily Manna Bible Android app on every push.
+# Download the files from the "Actions" tab → latest run → Artifacts.
+#   dailymanna-test-apk   install on your phone to test (works without signing secrets)
+#   dailymanna-play-store signed .aab for Google Play + signed .apk (needs the 3 ANDROID_* secrets)
+name: Build Android app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install
+        run: npm ci
+
+      - name: Create the Android project
+        run: |
+          npx cap add android
+          VERSION=$(node -p "require('./package.json').version")
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"$VERSION\"/" android/app/build.gradle
+          # notifications (Android 13+) and text-to-speech (Android 11+)
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          grep -n "versionCode\|versionName" android/app/build.gradle
+
+      - name: App icon and splash screen
+        run: npm run assets
+
+      - name: Copy the app into the Android project
+        run: npx cap sync android
+
+      - name: Build
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug assembleRelease bundleRelease
+
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: dailymanna-test-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Sign for Google Play
+        if: env.HAS_KEY == 'true'
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KS" | base64 -d > upload.jks
+          mkdir -p out
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          cp android/app/build/outputs/bundle/release/app-release.aab out/dailymanna-${{ github.run_number }}.aab
+          jarsigner -keystore upload.jks -storepass "$PASS" -keypass "$PASS" -sigalg SHA256withRSA -digestalg SHA-256 out/dailymanna-${{ github.run_number }}.aab "$ALIAS"
+          $BT/zipalign -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk out/aligned.apk
+          $BT/apksigner sign --ks upload.jks --ks-pass "pass:$PASS" --key-pass "pass:$PASS" --ks-key-alias "$ALIAS" --out out/dailymanna-${{ github.run_number }}.apk out/aligned.apk
+          rm -f out/aligned.apk upload.jks
+          ls -la out
+
+      - name: Upload Play Store files
+        if: env.HAS_KEY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dailymanna-play-store
+          path: out/
