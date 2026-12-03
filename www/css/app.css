@@ -174,3 +174,6 @@ textarea.search{min-height:110px;padding:12px 14px;resize:vertical;font:400 17px
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (min-width:700px){#view{padding:22px 28px 40px}.books{grid-template-columns:repeat(3,1fr)}.chaps{grid-template-columns:repeat(8,1fr)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.seg.mini{margin:0;padding:3px;border-radius:12px}
+.seg.mini button{padding:7px 12px;font-size:14px}
+.dark #toast{background:#eef3f0;color:#13201b}

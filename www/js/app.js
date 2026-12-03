@@ -18,6 +18,8 @@ const ICON = {
   stop: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
   book: '<svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>',
   dl: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+  moon: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+  sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
   search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>',
 };
 
@@ -67,13 +69,21 @@ function greet() { const h = new Date().getHours(); return h < 12 ? 'Good mornin
 function niceDate(s) { const d = s ? new Date(s + 'T12:00:00') : new Date(); return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); }
 
 // ── settings ────────────────────────────────────────────────
-const S = Object.assign({ t: 'kjv', fs: 20, dark: false, red: true }, ls.get('dm-set', {}));
+const S = Object.assign({ t: 'kjv', fs: 20, theme: 'auto', red: true }, ls.get('dm-set', {}));
+if (S.dark !== undefined) { S.theme = S.dark ? 'dark' : 'auto'; delete S.dark; }
+const darkMQ = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+const isDark = () => S.theme === 'dark' || (S.theme === 'auto' && !!(darkMQ && darkMQ.matches));
+if (darkMQ && darkMQ.addEventListener) darkMQ.addEventListener('change', () => applySet());
 function saveSet() { ls.set('dm-set', S); applySet(); }
 function applySet() {
   document.documentElement.style.setProperty('--fs', S.fs + 'px');
-  document.body.classList.toggle('dark', !!S.dark); document.body.classList.toggle('nored', !S.red);
-  const SB = plug('StatusBar'); if (SB) { SB.setBackgroundColor({ color: S.dark ? '#0f1714' : '#1f4d3a' }).catch(() => {}); SB.setStyle({ style: 'DARK' }).catch(() => {}); }
+  const dk = isDark(); document.body.classList.toggle('dark', dk); const tb = $('#themeBtn'); if (tb) tb.innerHTML = dk ? ICON.sun : ICON.moon; document.body.classList.toggle('nored', !S.red);
+  const SB = plug('StatusBar'); const mt = $('meta[name=theme-color]'); if (mt) mt.content = dk ? '#0f1714' : '#1f4d3a'; if (SB) { SB.setBackgroundColor({ color: dk ? '#0f1714' : '#1f4d3a' }).catch(() => {}); SB.setStyle({ style: 'DARK' }).catch(() => {}); }
 }
+
+function themeSeg() { return '<div class="opt"><span>Appearance</span><div class="seg mini">' + [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map(([k, l]) => '<button data-th="' + k + '"' + (S.theme === k ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</div></div>'; }
+function bindTheme(root) { $$('[data-th]', root).forEach(b => b.onclick = () => { S.theme = b.dataset.th; saveSet(); $$('[data-th]', root).forEach(x => x.classList.toggle('on', x === b)); }); }
+function toggleTheme() { S.theme = isDark() ? 'light' : 'dark'; saveSet(); toast(S.theme === 'dark' ? 'Dark mode on' : 'Light mode on'); }
 
 // ── streak ──────────────────────────────────────────────────
 function markDay() { const d = ls.get('dmb-days', []); const t = ymd(); if (!d.includes(t)) { d.push(t); ls.set('dmb-days', d.slice(-400)); } }
@@ -163,7 +173,7 @@ window.addEventListener('hashchange', route);
 
 // ── Today ───────────────────────────────────────────────────
 async function pToday() {
-  setHead('Daily Manna', { root: 1, tab: 'today' });
+  setHead('Daily Manna', { root: 1, tab: 'today', actions: '<button class="iconbtn" id="themeBtn" aria-label="Light or dark mode">' + (isDark() ? ICON.sun : ICON.moon) + '</button>' }); $('#themeBtn').onclick = toggleTheme;
   const T = ls.get('dm-today', null); renderToday(T);
   if (!T || T.date !== ymd()) {
     try { const n = await getJSON(API + 'today'); if (n && n.votd) { ls.set('dm-today', n); if (!location.hash || /^#\/?(today)?$/.test(location.hash)) renderToday(n); scheduleReminders(); } }
@@ -330,10 +340,10 @@ function verseSheet() {
 function clearSel() { if (!readCtx) return; readCtx.sel.forEach(n => { const el = $('.v[data-v="' + n + '"]', view); if (el) el.classList.remove('sel'); }); readCtx.sel.clear(); }
 function textSheet() {
   sheet('<h3>Text</h3><div class="opt"><span>Text size</span><div class="stepper"><button data-f="-1">A−</button><b id="fsv">' + S.fs + '</b><button data-f="1">A+</button></div></div>'
-    + '<div class="opt"><span>Night mode</span><label class="switch"><input type="checkbox" id="dk"' + (S.dark ? ' checked' : '') + '><span></span></label></div>'
+    + themeSeg()
     + '<div class="opt"><span>Words of Jesus in red</span><label class="switch"><input type="checkbox" id="rd"' + (S.red ? ' checked' : '') + '><span></span></label></div>', p => {
     $$('[data-f]', p).forEach(x => x.onclick = () => { S.fs = Math.max(15, Math.min(32, S.fs + +x.dataset.f)); $('#fsv').textContent = S.fs; saveSet(); });
-    $('#dk', p).onchange = e => { S.dark = e.target.checked; saveSet(); };
+    bindTheme(p);
     $('#rd', p).onchange = e => { S.red = e.target.checked; saveSet(); };
   });
 }
@@ -482,16 +492,16 @@ function pMy(tab) {
 // ── More ────────────────────────────────────────────────────
 function pMore() {
   setHead('More', { root: 1, tab: 'more' });
-  view.innerHTML = '<ul class="list">' + li('#/my', '🔖', 'My Bible', 'Stopped here and highlights') + li('#/image', '🖼️', 'Verse image maker', 'Pictures for WhatsApp Status') + li('#/devs', '📖', 'Past devotionals', 'Every day, archived') + li('#/versions', '⬇️', 'Bible versions', 'Download for offline reading') + li('#/reminders', '⏰', 'Daily reminder', 'Verse of the day each morning') + li('#/settings', '⚙️', 'Settings', 'Text size, night mode, red letters') + '</ul>'
+  view.innerHTML = '<ul class="list">' + li('#/my', '🔖', 'My Bible', 'Stopped here and highlights') + li('#/image', '🖼️', 'Verse image maker', 'Pictures for WhatsApp Status') + li('#/devs', '📖', 'Past devotionals', 'Every day, archived') + li('#/versions', '⬇️', 'Bible versions', 'Download for offline reading') + li('#/reminders', '⏰', 'Daily reminder', 'Verse of the day each morning') + li('#/settings', '⚙️', 'Settings', 'Light or dark mode, text size, red letters') + '</ul>'
     + '<h2>On our website</h2><ul class="list">' + [['💬', 'Ask the Bible (AI)', 'Questions answered with Bible verses', '/ask'], ['🙏', 'Prayer wall', 'Share a request, pray for others', '/prayer-wall'], ['✨', 'Testimonies', 'What God has done', '/testimonies'], ['❓', 'Daily Bible quiz', '5 questions and a weekly league', '/quiz'], ['🧒', 'Kids Bible stories', 'With quizzes and memory verses', '/kids'], ['🎭', 'Drama scripts', 'Free for churches to perform', '/drama'], ['👤', 'Bible characters A–Z', 'Who was who in the Bible', '/characters'], ['🏷️', 'Bible verses by topic', 'Healing, fear, love and more', '/topics'], ['🕊️', 'Prayers', 'For every need and season', '/prayers'], ['🤝', 'Counselling', 'Talk to someone', '/counselling']].map(x => li('', x[0], x[1], x[2], 'web:' + x[3])).join('') + '</ul>'
     + '<h2>About</h2><ul class="list">' + li('', '🌱', 'About Daily Manna Bible', 'Organised by the youth of KHGM Mercy Seat Parish', 'web:/about') + li('', '✉️', 'Contact us', 'Questions, prayer or partnership', 'web:/contact') + li('', '🔒', 'Privacy policy', '', 'web:/privacy') + '<li><button class="li" id="shareApp"><span class="ic">📣</span><span class="grow"><b>Share the app</b><small>Invite family and friends</small></span>' + ICON.chev + '</button></li></ul><p class="muted small" style="text-align:center;margin-top:18px">Daily Manna Bible · version ' + (window.DM_VERSION || '1.0') + '</p>';
   bindWeb(); $('#shareApp').onclick = () => share('I read the Bible every day with the Daily Manna Bible app – KJV, Yoruba, Igbo, Hausa, hymns and devotionals, free.', 'https://play.google.com/store/apps/details?id=com.dailymannabible.app');
 }
 function pSettings() {
   setHead('Settings', { tab: 'more' });
-  view.innerHTML = '<div class="card"><div class="opt"><span>Text size</span><div class="stepper"><button data-f="-1">A−</button><b id="fsv">' + S.fs + '</b><button data-f="1">A+</button></div></div><div class="opt"><span>Night mode</span><label class="switch"><input type="checkbox" id="dk"' + (S.dark ? ' checked' : '') + '><span></span></label></div><div class="opt"><span>Words of Jesus in red</span><label class="switch"><input type="checkbox" id="rd"' + (S.red ? ' checked' : '') + '><span></span></label></div><div class="opt"><span>Bible version</span><button class="btn small out" id="tv">' + esc(trName(S.t).abbr) + '</button></div></div><p class="reader" style="font-size:var(--fs)">In the beginning was the Word, and the Word was with God, and the Word was God.</p>';
+  view.innerHTML = '<div class="card"><div class="opt"><span>Text size</span><div class="stepper"><button data-f="-1">A−</button><b id="fsv">' + S.fs + '</b><button data-f="1">A+</button></div></div>' + themeSeg() + '<div class="opt"><span>Words of Jesus in red</span><label class="switch"><input type="checkbox" id="rd"' + (S.red ? ' checked' : '') + '><span></span></label></div><div class="opt"><span>Bible version</span><button class="btn small out" id="tv">' + esc(trName(S.t).abbr) + '</button></div></div><p class="reader" style="font-size:var(--fs)">In the beginning was the Word, and the Word was with God, and the Word was God.</p>';
   $$('[data-f]').forEach(x => x.onclick = () => { S.fs = Math.max(15, Math.min(32, S.fs + +x.dataset.f)); $('#fsv').textContent = S.fs; saveSet(); });
-  $('#dk').onchange = e => { S.dark = e.target.checked; saveSet(); }; $('#rd').onchange = e => { S.red = e.target.checked; saveSet(); };
+  bindTheme(view); $('#rd').onchange = e => { S.red = e.target.checked; saveSet(); };
   $('#tv').onclick = () => pickTranslation(pSettings);
 }
 
