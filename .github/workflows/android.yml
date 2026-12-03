@@ -68,7 +68,12 @@ jobs:
           ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "$KS" | base64 -d > upload.jks
+          # tidy pasted values: spaces, new lines, or a copied "Key password:" label
+          PASS=$(printf '%s' "$PASS" | sed -e 's/^.*[Pp]assword:[[:space:]]*//' | tr -d '[:space:]')
+          ALIAS=$(printf '%s' "$ALIAS" | tr -d '[:space:]'); ALIAS=${ALIAS:-dailymanna}
+          printf '%s' "$KS" | tr -d '[:space:]' | base64 -d > upload.jks
+          echo "keystore: $(wc -c < upload.jks) bytes (should be about 2700)"
+          keytool -list -keystore upload.jks -storepass "$PASS" > /dev/null 2>&1 && echo "password OK" || { echo "::error::The ANDROID_KEY_PASSWORD secret does not open the key. Paste only the password itself (no label, no spaces)."; exit 1; }
           mkdir -p out
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           cp android/app/build/outputs/bundle/release/app-release.aab out/dailymanna-${{ github.run_number }}.aab
