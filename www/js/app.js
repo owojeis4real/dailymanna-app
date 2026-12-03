@@ -258,7 +258,7 @@ async function downloadBible(t, btn) {
 function pVersions() {
   setHead('Bible versions', { tab: 'more' });
   const dl = downloaded();
-  view.innerHTML = '<p class="muted">Download a version once and read it anywhere, even with no data. Each one is about 1–2 MB.</p><ul class="list">' + META.translations.map(t => {
+  view.innerHTML = '<p class="muted">Download a version once and read it anywhere, even with no data. Each one is about 2–6 MB, so use Wi-Fi if you can.</p><ul class="list">' + META.translations.map(t => {
     const has = dl.includes(t.id), kjv = t.id === 'kjv';
     return '<li><div class="li" style="display:flex;align-items:center;gap:12px;padding:12px 16px"><span class="grow"><b>' + esc(t.abbr) + ' · ' + esc(t.name) + '</b><small>' + (has ? 'Saved on this phone' : kjv ? 'Built in · download to add red letters' : 'Not downloaded') + '</small></span>'
       + (has && !kjv ? '<button class="btn small out" data-rm="' + esc(t.id) + '">Remove</button>' : '<button class="btn small" data-dl="' + esc(t.id) + '">' + (has ? 'Update' : 'Download') + '</button>') + '</div></li>';
