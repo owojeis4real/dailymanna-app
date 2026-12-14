@@ -1,7 +1,7 @@
-/* Daily Manna Bible – app. Plain JS, no build step. Works offline for the KJV, plans, highlights and saved hymns. */
+/* TrueVine Word – app. Plain JS, no build step. Works offline for the KJV, plans, highlights and saved hymns. */
 (() => {
 'use strict';
-const SITE = 'https://www.dailymannabible.com', API = (localStorage.getItem('dm-api') || SITE) + '/api/';
+const SITE = 'https://www.truevineword.com', API = (localStorage.getItem('dm-api') || SITE) + '/api/';
 const Cap = window.Capacitor, NATIVE = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
 const plug = n => (Cap && Cap.Plugins && Cap.Plugins[n]) || null;
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -138,7 +138,7 @@ const TABS = { today: 1, bible: 1, plans: 1, hymns: 1, more: 1 };
 let speakingStop = null;
 function setHead(title, opts = {}) {
   titleEl.textContent = title; actionsEl.innerHTML = opts.actions || '';
-  backBtn.hidden = !!opts.root; document.title = title + ' – Daily Manna Bible';
+  backBtn.hidden = !!opts.root; document.title = title + ' – TrueVine Word';
   $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === opts.tab));
 }
 backBtn.onclick = () => history.length > 1 ? history.back() : (location.hash = '#/today');
@@ -173,7 +173,7 @@ window.addEventListener('hashchange', route);
 
 // ── Today ───────────────────────────────────────────────────
 async function pToday() {
-  setHead('Daily Manna', { root: 1, tab: 'today', actions: '<button class="iconbtn" id="themeBtn" aria-label="Light or dark mode">' + (isDark() ? ICON.sun : ICON.moon) + '</button>' }); $('#themeBtn').onclick = toggleTheme;
+  setHead('TrueVine Word', { root: 1, tab: 'today', actions: '<button class="iconbtn" id="themeBtn" aria-label="Light or dark mode">' + (isDark() ? ICON.sun : ICON.moon) + '</button>' }); $('#themeBtn').onclick = toggleTheme;
   const T = ls.get('dm-today', null); renderToday(T);
   if (!T || T.date !== ymd()) {
     try { const n = await getJSON(API + 'today'); if (n && n.votd) { ls.set('dm-today', n); if (!location.hash || /^#\/?(today)?$/.test(location.hash)) renderToday(n); scheduleReminders(); } }
@@ -199,7 +199,7 @@ async function renderToday(T) {
     + li('', '❓', 'Daily Bible quiz', '5 questions and a weekly league', 'web:/quiz') + '</ul>';
   h += '<p class="muted small" style="margin-top:18px;text-align:center">Organised by the youth of KHGM Mercy Seat Parish</p>';
   view.innerHTML = h;
-  const vs = $('#vShare'); if (vs) vs.onclick = () => share('“' + votd.kjv + '” – ' + votd.ref + ' (KJV)\n\nDaily Manna Bible', SITE);
+  const vs = $('#vShare'); if (vs) vs.onclick = () => share('“' + votd.kjv + '” – ' + votd.ref + ' (KJV)\n\nTrueVine Word', SITE);
   bindWeb();
 }
 function strip(html) { const d = document.createElement('div'); d.innerHTML = String(html || '').replace(/<\/(p|h\d|li|blockquote|div)>|<br\s*\/?>/gi, ' $&'); return (d.textContent || '').replace(/\s+/g, ' ').trim(); }
@@ -329,8 +329,8 @@ function verseSheet() {
     $$('[data-a]', p).forEach(x => x.onclick = () => {
       const { v, ref: r, text } = selRef(), a = x.dataset.a, full = '“' + text + '” – ' + r + ' (' + trName(S.t).abbr + ')';
       if (a === 'bm') { const bm = ls.get('dmb-bm', []).filter(z => !(z.b === readCtx.b && z.c === readCtx.c && z.v === v[0])); bm.unshift({ b: readCtx.b, c: readCtx.c, v: v[0], t: S.t, at: Date.now() }); ls.set('dmb-bm', bm.slice(0, 200)); toast('Saved – you\'ll find it on Today and in My Bible'); clearSel(); pRead(readCtx.b, readCtx.c); return; }
-      if (a === 'copy') copy(full + '\nDaily Manna Bible');
-      if (a === 'share') share(full + '\n\nDaily Manna Bible', SITE + '/' + bname(readCtx.b).toLowerCase().replace(/\s+/g, '-') + '/' + readCtx.c + '/' + v[0]);
+      if (a === 'copy') copy(full + '\nTrueVine Word');
+      if (a === 'share') share(full + '\n\nTrueVine Word', SITE + '/' + bname(readCtx.b).toLowerCase().replace(/\s+/g, '-') + '/' + readCtx.c + '/' + v[0]);
       if (a === 'img') { clearSel(); location.hash = '#/image/' + encodeURIComponent(text) + '/' + encodeURIComponent(r + ' (' + trName(S.t).abbr + ')'); return; }
       clearSel(); closeSheet();
     });
@@ -450,7 +450,7 @@ async function pHymn(slug, num) {
   h += '<nav class="chnav">' + (pv ? '<a class="btn out" href="#/hymn/' + esc(slug) + '/' + pv[0] + '">‹ ' + pv[0] + '</a>' : '<span></span>') + (nx ? '<a class="btn" href="#/hymn/' + esc(slug) + '/' + nx[0] + '">' + nx[0] + ' ›</a>' : '<span></span>') + '</nav></article>';
   view.innerHTML = h;
   $('#aaBtn').onclick = textSheet;
-  $('#hs').onclick = () => share(d.short + ' ' + num + ': ' + hy[1] + '\n\n' + (hy[4].length ? hy[4].map(s => s[1]).join('\n\n') : hy[2]) + '\n\nDaily Manna Bible', SITE + '/hymns/' + slug + '/' + num);
+  $('#hs').onclick = () => share(d.short + ' ' + num + ': ' + hy[1] + '\n\n' + (hy[4].length ? hy[4].map(s => s[1]).join('\n\n') : hy[2]) + '\n\nTrueVine Word', SITE + '/hymns/' + slug + '/' + num);
 }
 
 // ── devotionals ─────────────────────────────────────────────
@@ -463,7 +463,7 @@ async function pDev(slug) {
   markDay();
   view.innerHTML = '<article class="prose"><p class="k">' + esc(niceDate(d.date)) + ' · Daily devotional</p><h1>' + esc(d.title) + '</h1>' + (d.verse ? '<blockquote>' + esc(d.verse) + '<br><b style="font:600 14px var(--sans)">' + esc(d.ref) + ' (KJV)</b></blockquote>' : '') + safeHtml(d.body) + '<p style="margin-top:20px"><a class="btn out small" href="#/devs">More devotionals</a></p></article>';
   $$('.prose a', view).forEach(a => { const href = a.getAttribute('href') || ''; const m = href.match(/^\/([a-z0-9-]+)\/(\d+)(?:\/(\d+))?$/); const b = m && META.books.find(x => x[1].toLowerCase().replace(/\s+/g, '-') === m[1]); a.onclick = e => { e.preventDefault(); if (b) location.hash = '#/read/' + b[0] + '/' + m[2] + (m[3] ? '/' + m[3] : ''); else openWeb(href); }; });
-  $('#ds').onclick = () => share(d.title + ' – today\'s devotional on Daily Manna Bible', d.url);
+  $('#ds').onclick = () => share(d.title + ' – today\'s devotional on TrueVine Word', d.url);
 }
 function safeHtml(html) {
   const t = document.createElement('template'); t.innerHTML = html || '';
@@ -494,8 +494,8 @@ function pMore() {
   setHead('More', { root: 1, tab: 'more' });
   view.innerHTML = '<ul class="list">' + li('#/my', '🔖', 'My Bible', 'Stopped here and highlights') + li('#/image', '🖼️', 'Verse image maker', 'Pictures for WhatsApp Status') + li('#/devs', '📖', 'Past devotionals', 'Every day, archived') + li('#/versions', '⬇️', 'Bible versions', 'Download for offline reading') + li('#/reminders', '⏰', 'Daily reminder', 'Verse of the day each morning') + li('#/settings', '⚙️', 'Settings', 'Light or dark mode, text size, red letters') + '</ul>'
     + '<h2>On our website</h2><ul class="list">' + [['💬', 'Ask the Bible (AI)', 'Questions answered with Bible verses', '/ask'], ['🙏', 'Prayer wall', 'Share a request, pray for others', '/prayer-wall'], ['✨', 'Testimonies', 'What God has done', '/testimonies'], ['❓', 'Daily Bible quiz', '5 questions and a weekly league', '/quiz'], ['🧒', 'Kids Bible stories', 'With quizzes and memory verses', '/kids'], ['🎭', 'Drama scripts', 'Free for churches to perform', '/drama'], ['👤', 'Bible characters A–Z', 'Who was who in the Bible', '/characters'], ['🏷️', 'Bible verses by topic', 'Healing, fear, love and more', '/topics'], ['🕊️', 'Prayers', 'For every need and season', '/prayers'], ['🤝', 'Counselling', 'Talk to someone', '/counselling']].map(x => li('', x[0], x[1], x[2], 'web:' + x[3])).join('') + '</ul>'
-    + '<h2>About</h2><ul class="list">' + li('', '🌱', 'About Daily Manna Bible', 'Organised by the youth of KHGM Mercy Seat Parish', 'web:/about') + li('', '✉️', 'Contact us', 'Questions, prayer or partnership', 'web:/contact') + li('', '🔒', 'Privacy policy', '', 'web:/privacy') + '<li><button class="li" id="shareApp"><span class="ic">📣</span><span class="grow"><b>Share the app</b><small>Invite family and friends</small></span>' + ICON.chev + '</button></li></ul><p class="muted small" style="text-align:center;margin-top:18px">Daily Manna Bible · version ' + (window.DM_VERSION || '1.0') + '</p>';
-  bindWeb(); $('#shareApp').onclick = () => share('I read the Bible every day with the Daily Manna Bible app – KJV, Yoruba, Igbo, Hausa, hymns and devotionals, free.', 'https://play.google.com/store/apps/details?id=com.dailymannabible.app');
+    + '<h2>About</h2><ul class="list">' + li('', '🌱', 'About TrueVine Word', 'Organised by the youth of KHGM Mercy Seat Parish', 'web:/about') + li('', '✉️', 'Contact us', 'Questions, prayer or partnership', 'web:/contact') + li('', '🔒', 'Privacy policy', '', 'web:/privacy') + '<li><button class="li" id="shareApp"><span class="ic">📣</span><span class="grow"><b>Share the app</b><small>Invite family and friends</small></span>' + ICON.chev + '</button></li></ul><p class="muted small" style="text-align:center;margin-top:18px">TrueVine Word · version ' + (window.DM_VERSION || '1.0') + '</p>';
+  bindWeb(); $('#shareApp').onclick = () => share('I read the Bible every day with the TrueVine Word app – KJV, Yoruba, Igbo, Hausa, hymns and devotionals, free.', 'https://play.google.com/store/apps/details?id=com.truevineword.app');
 }
 function pSettings() {
   setHead('Settings', { tab: 'more' });
@@ -510,7 +510,7 @@ function pReminders() {
   setHead('Daily reminder', { tab: 'more' });
   const R = Object.assign({ on: false, time: '06:00' }, ls.get('dm-rem', {}));
   view.innerHTML = '<div class="card"><div class="opt"><span><b style="color:var(--ink)">Morning verse</b><br><small class="muted">The verse of the day as a notification</small></span><label class="switch"><input type="checkbox" id="ron"' + (R.on ? ' checked' : '') + '><span></span></label></div><div class="opt"><span>Time</span><input type="time" id="rt" value="' + esc(R.time) + '" class="search" style="width:auto;margin:0;min-height:42px"></div></div><p class="muted small">Reminders are set on your phone, so they work even without data.</p>';
-  const save = async () => { R.on = $('#ron').checked; R.time = $('#rt').value || '06:00'; ls.set('dm-rem', R); const ok = await scheduleReminders(true); if (R.on && ok === false) { $('#ron').checked = false; R.on = false; ls.set('dm-rem', R); toast('Please allow notifications for Daily Manna in your phone settings'); } else toast(R.on ? 'Reminder set for ' + R.time : 'Reminder off'); };
+  const save = async () => { R.on = $('#ron').checked; R.time = $('#rt').value || '06:00'; ls.set('dm-rem', R); const ok = await scheduleReminders(true); if (R.on && ok === false) { $('#ron').checked = false; R.on = false; ls.set('dm-rem', R); toast('Please allow notifications for TrueVine Word in your phone settings'); } else toast(R.on ? 'Reminder set for ' + R.time : 'Reminder off'); };
   $('#ron').onchange = save; $('#rt').onchange = save;
 }
 async function scheduleReminders(ask) {
@@ -526,7 +526,7 @@ async function scheduleReminders(ask) {
     for (let i = 0; i < 30; i++) {
       const d = new Date(now); d.setDate(d.getDate() + i); d.setHours(hh, mm, 0, 0); if (d <= now) continue;
       const v = byDate[ymd(d)];
-      list.push({ id: 1000 + i, channelId: 'daily', title: v ? 'Verse of the day · ' + v.ref : 'Your Daily Manna is ready', body: v ? v.text : 'Open today\'s verse and devotional.', largeBody: v ? v.text : undefined, schedule: { at: d, allowWhileIdle: true }, extra: { go: '#/today' } });
+      list.push({ id: 1000 + i, channelId: 'daily', title: v ? 'Verse of the day · ' + v.ref : 'Your daily word is ready', body: v ? v.text : 'Open today\'s verse and devotional.', largeBody: v ? v.text : undefined, schedule: { at: d, allowWhileIdle: true }, extra: { go: '#/today' } });
     }
     if (list.length) await LN.schedule({ notifications: list });
     return true;
@@ -559,12 +559,12 @@ function drawVerse(cv, text, ref, bg, size) {
   const lh = fs * 1.4, top = (H - lines.length * lh) / 2 - 30 + fs;
   lines.forEach((l, i) => x.fillText(l, W / 2, top + i * lh));
   x.fillStyle = bg[3]; x.font = '600 44px "Inter Tight", system-ui, sans-serif'; x.fillText(ref.trim(), W / 2, top + lines.length * lh + 50);
-  x.globalAlpha = .75; x.fillStyle = bg[2]; x.font = '600 32px "Inter Tight", system-ui, sans-serif'; x.fillText('Daily Manna Bible · dailymannabible.com', W / 2, H - (size === 'story' ? 160 : 70)); x.globalAlpha = 1;
+  x.globalAlpha = .75; x.fillStyle = bg[2]; x.font = '600 32px "Inter Tight", system-ui, sans-serif'; x.fillText('TrueVine Word · truevineword.com', W / 2, H - (size === 'story' ? 160 : 70)); x.globalAlpha = 1;
 }
 async function shareCanvas(cv, ref) {
   const data = cv.toDataURL('image/png'), FS = plug('Filesystem'), SH = plug('Share');
   if (FS && SH) {
-    try { const name = 'daily-manna-' + Date.now() + '.png'; const w = await FS.writeFile({ path: name, data: data.split(',')[1], directory: 'CACHE' }); await SH.share({ title: ref, text: ref + ' – Daily Manna Bible', files: [w.uri], dialogTitle: 'Share verse image' }); markDay(); return; }
+    try { const name = 'daily-manna-' + Date.now() + '.png'; const w = await FS.writeFile({ path: name, data: data.split(',')[1], directory: 'CACHE' }); await SH.share({ title: ref, text: ref + ' – TrueVine Word', files: [w.uri], dialogTitle: 'Share verse image' }); markDay(); return; }
     catch (e) { if (String(e && e.message).match(/cancel/i)) return; }
   }
   try { const blob = await (await fetch(data)).blob(); const file = new File([blob], 'daily-manna.png', { type: 'image/png' }); if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file], text: ref }); } catch (e) { return; }

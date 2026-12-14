@@ -1,6 +1,6 @@
 {
-  "appId": "com.dailymannabible.app",
-  "appName": "Daily Manna Bible",
+  "appId": "com.truevineword.app",
+  "appName": "TrueVine Word",
   "webDir": "www",
   "android": { "backgroundColor": "#fbfcfb" },
   "plugins": {
