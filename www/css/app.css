@@ -186,3 +186,125 @@ textarea.search{min-height:110px;padding:12px 14px;resize:vertical;font:400 17px
 .list.srch small{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;font:400 15px/1.45 var(--serif);color:var(--text);margin-top:3px}
 mark{background:rgba(217,164,65,.35);color:inherit;border-radius:3px;padding:0 1px}
 #view h2{margin-top:18px}
+
+/* ═══════════════ TrueVine 2027 look ═══════════════
+   Light: clear white pages with a faint vine-green tint, deep green ink, gold for numbers and accents.
+   Dark: green-black with warm gold. Text sizes and spacing set for comfortable long reading. */
+:root{
+  --ink:#10201a;--text:#2c3833;--muted:#6b7872;--line:#e4ebe7;--mist:#eef3f0;--paper:#f6f8f6;--card:#ffffff;
+  --leaf:#1d6a4d;--forest:#163f2f;--gold:#c8902b;--gold-soft:#f8eed9;--red:#b42318;
+  --glass:rgba(246,248,246,.78);--shadow:0 1px 2px rgba(16,32,26,.05),0 8px 24px -12px rgba(16,32,26,.18);
+  --top:calc(60px + env(safe-area-inset-top));--bot:calc(76px + env(safe-area-inset-bottom));
+}
+.dark{--ink:#eef4f0;--text:#cfdad4;--muted:#8d9b94;--line:#22302a;--mist:#141e1a;--paper:#0b1210;--card:#121b17;--leaf:#6fd0a6;--forest:#0b1210;--gold:#e2b25a;--gold-soft:#2a2414;--red:#ff8f80;
+  --glass:rgba(11,18,16,.78);--shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 28px -14px rgba(0,0,0,.7)}
+html,body{background:var(--paper);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+
+/* header: light glass bar, dark text, round icon buttons */
+#top{background:var(--glass);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);color:var(--ink);border-bottom:1px solid var(--line);padding:env(safe-area-inset-top) 8px 0}
+#top h1{font:600 21px/1.15 var(--serif);letter-spacing:-.01em;margin:0 6px}
+.iconbtn{width:42px;height:42px;color:var(--ink)}
+.iconbtn:active{background:var(--mist)}
+.iconbtn svg{width:22px;height:22px}
+#themeBtn svg,#srchBtn svg{width:21px;height:21px}
+#themeBtn,#srchBtn{background:var(--mist);margin-left:4px}
+#srchBtn{color:var(--ink)}
+.iconbtn.txt{border:1.5px solid var(--line);background:var(--card);color:var(--leaf);height:34px;font:700 12.5px/1 var(--sans);letter-spacing:.04em}
+#view{padding:18px 18px 34px}
+
+/* floating tab bar */
+#tabs{inset:auto 12px calc(10px + env(safe-area-inset-bottom)) 12px;height:62px;padding:0 6px;border:1px solid var(--line);border-radius:22px;background:var(--glass);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);box-shadow:0 12px 30px -14px rgba(16,32,26,.35)}
+#tabs a{position:relative;font-size:11px;letter-spacing:.01em;gap:3px}
+#tabs a svg{width:23px;height:23px;transition:transform .2s}
+#tabs a.on{color:var(--leaf)}
+#tabs a.on::before{content:"";position:absolute;top:7px;width:46px;height:30px;border-radius:15px;background:color-mix(in srgb,var(--leaf) 13%,transparent)}
+#tabs a.on svg{transform:translateY(-1px)}
+#tabs a *{position:relative}
+
+/* type */
+h2{font:600 23px/1.2 var(--serif);letter-spacing:-.01em;margin:26px 2px 12px}
+#view h2{margin-top:26px}
+.label{font:700 11.5px/1 var(--sans);letter-spacing:.06em;text-transform:none;color:var(--gold);margin-bottom:8px}
+
+/* cards & lists: no hard borders in light mode, soft depth instead */
+.card,.list,.books a,.chaps a{border-color:transparent;box-shadow:var(--shadow)}
+.dark .card,.dark .list,.dark .books a,.dark .chaps a{border-color:var(--line)}
+.card{border-radius:22px;padding:18px}
+.list{border-radius:22px}
+.list a,.list button.li{padding:15px 16px;min-height:64px}
+.list .ic{width:40px;height:40px;border-radius:13px;background:var(--gold-soft)}
+.list b{font-size:16px;letter-spacing:-.005em}
+.btn{border-radius:14px;min-height:46px;font-weight:700;letter-spacing:.01em}
+.btn.small{border-radius:12px}
+.search{min-height:52px;border-radius:16px;border:1.5px solid var(--line);padding:0 16px 0 44px;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7872' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M20 20l-4.2-4.2'/%3E%3C/svg%3E") 15px 50%/20px no-repeat;box-shadow:var(--shadow)}
+.search:focus{border-color:var(--leaf);box-shadow:0 0 0 4px color-mix(in srgb,var(--leaf) 14%,transparent)}
+textarea.search{background-image:none;padding:14px 16px}
+.seg{border-radius:16px;padding:5px;background:var(--mist)}
+.seg button{border-radius:12px;padding:10px 6px}
+.seg button.on{box-shadow:var(--shadow)}
+
+/* today */
+.hello{margin:4px 2px 18px}
+.hello span.muted{font:600 13px/1 var(--sans);letter-spacing:.02em}
+.hello b{font:600 32px/1.1 var(--serif);letter-spacing:-.02em;margin-top:6px}
+.votd{border-radius:26px;padding:24px 22px 20px;background:linear-gradient(150deg,#1f5a42 0%,#143a2b 55%,#0f2c21 100%);box-shadow:0 18px 40px -18px rgba(20,58,43,.75)}
+.dark .votd{background:linear-gradient(150deg,#1c4a37 0%,#11291f 100%)}
+.votd::after{right:-60px;top:-60px;width:220px;height:220px;background:radial-gradient(circle,rgba(226,178,90,.42),transparent 68%)}
+.votd::before{content:"\201C";position:absolute;left:14px;top:-6px;font:600 110px/1 var(--serif);color:rgba(226,178,90,.22)}
+.votd blockquote{position:relative;z-index:1;font:400 23px/1.5 var(--serif);letter-spacing:-.005em;margin:6px 0 14px}
+.votd cite{position:relative;z-index:1;color:#e9c27a;letter-spacing:.02em}
+.votd .row{position:relative;z-index:1}
+.votd .row .btn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.16);border-radius:12px}
+.continue .dot{width:46px;height:46px;border-radius:15px}
+.dev h3{font-size:22px;letter-spacing:-.01em}
+
+/* Bible books and chapters */
+.books{gap:10px}
+.books a{border-radius:16px;padding:14px 15px;font-size:16px}
+.chaps{gap:10px}
+.chaps a{border-radius:16px;font-size:18px}
+.chaps a.read{background:var(--gold-soft);color:var(--gold);box-shadow:none}
+
+/* reader: calm page, generous lines */
+.reader{font:400 var(--fs)/1.9 var(--serif);color:var(--ink);max-width:640px;letter-spacing:.003em}
+.chhead{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 12px;margin:2px 0 22px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.chhead small{flex-basis:100%;font:700 11.5px/1 var(--sans);letter-spacing:.06em;color:var(--gold);margin-bottom:10px}
+.chhead .bk{font:600 34px/1.05 var(--serif);letter-spacing:-.02em;color:var(--ink)}
+.chhead .cn{font:400 34px/1.05 var(--serif);color:var(--leaf)}
+.reader > p{margin:0}
+.v sup{font:700 .54em/1.7 var(--sans);vertical-align:.52em;margin:0 .42em 0 .1em;background:none;color:var(--gold);min-width:0;padding:0}
+.dark .v sup{background:none}
+/* verse by verse (default): each verse its own line, number in a left column */
+.vbv .reader .v{display:block;position:relative;padding:4px 6px 4px 2.3em;margin:0 -6px 6px;border-radius:10px}
+.vbv .reader .v sup{position:absolute;left:6px;top:.95em;width:1.9em;margin:0;text-align:left;vertical-align:0;line-height:1;font-size:.6em}
+.vbv .reader .v .mark{display:table;margin:0 0 4px}
+.v.sel{text-decoration:none;background:color-mix(in srgb,var(--leaf) 12%,transparent);box-shadow:inset 3px 0 0 var(--leaf)}
+.wj{color:var(--red)}
+.chnav{margin:30px 0 10px}
+.chnav .btn{border-radius:16px;min-height:52px}
+.notice{border-radius:16px}
+
+/* hymns */
+.hymnrow b{display:flex!important;align-items:baseline;gap:0}
+.hymnrow b small{display:inline-block!important;min-width:3.1em;color:var(--gold);font:800 14px/1 var(--sans);font-variant-numeric:tabular-nums;margin:0}
+.hymnrow > .grow > small{padding-left:3.1em}
+.hymn{max-width:600px;font:400 calc(var(--fs) + 1px)/1.75 var(--serif)}
+.hymn .no{display:inline-flex;align-items:center;gap:8px;background:var(--gold-soft);color:var(--gold);font:800 12.5px/1 var(--sans);letter-spacing:.06em;padding:8px 12px;border-radius:999px}
+.hymn h2{font:600 30px/1.15 var(--serif);letter-spacing:-.02em;margin:14px 0 6px}
+.hymn > p.muted{margin-bottom:22px}
+.stanza{background:var(--card);border-radius:20px;box-shadow:var(--shadow);padding:18px 18px 18px 52px;margin:0 0 14px;white-space:pre-line}
+.dark .stanza{border:1px solid var(--line)}
+.stanza .n{left:18px;top:21px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--leaf) 12%,transparent);color:var(--leaf);font:800 12.5px/1 var(--sans)}
+.stanza.chorus{font-style:italic;border-left:0;margin-left:0;padding:16px 18px 18px 22px;background:var(--gold-soft);box-shadow:none}
+.stanza.chorus .cl{display:block;font:800 11px/1 var(--sans);font-style:normal;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin-bottom:8px}
+
+/* sheets */
+.sheet{background:rgba(6,12,10,.5);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.sheet .panel{border-radius:28px 28px 0 0;padding:10px 20px calc(22px + env(safe-area-inset-bottom))}
+.acts button{border-radius:16px;padding:14px 4px}
+
+/* bigger screens */
+@media (min-width:700px){#tabs{left:50%;right:auto;width:520px;transform:translateX(-50%)}}
+.votd::before{left:auto;right:16px;top:-14px}
+.vbv .reader .v sup{top:1.05em}
+@media (max-width:370px){#top .iconbtn{width:38px}#themeBtn,#srchBtn{margin-left:2px}#top h1{font-size:19px}}
