@@ -42,6 +42,11 @@ jobs:
           # notifications (Android 13+) and text-to-speech (Android 11+)
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>\n</manifest>#' android/app/src/main/AndroidManifest.xml
           grep -n "versionCode\|versionName" android/app/build.gradle
+          # home screen widget (verse of the day) + open-from-widget link
+          cp -r native/android/java/. android/app/src/main/java/
+          cp -r native/android/res/. android/app/src/main/res/
+          sed -i 's#</application>#    <receiver android:name=".VerseWidget" android:exported="true" android:label="Verse of the day">\n            <intent-filter>\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n                <action android:name="android.intent.action.DATE_CHANGED" />\n            </intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/verse_widget_info" />\n        </receiver>\n    </application>#' android/app/src/main/AndroidManifest.xml
+          grep -n "VerseWidget" android/app/src/main/AndroidManifest.xml
 
       - name: App icon and splash screen
         run: npm run assets
