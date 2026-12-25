@@ -177,3 +177,12 @@ textarea.search{min-height:110px;padding:12px 14px;resize:vertical;font:400 17px
 .seg.mini{margin:0;padding:3px;border-radius:12px}
 .seg.mini button{padding:7px 12px;font-size:14px}
 .dark #toast{background:#eef3f0;color:#13201b}
+
+/* clearer verse numbers */
+.v sup{display:inline-block;min-width:1.55em;margin:0 .38em 0 .12em;padding:0 .3em;border-radius:5px;background:rgba(31,107,79,.1);color:var(--leaf);font:700 .56em/1.65 var(--sans);text-align:center;vertical-align:.48em;letter-spacing:0}
+.dark .v sup{background:rgba(95,194,154,.15)}
+/* search */
+#srchBtn{color:#fff;text-decoration:none}#srchBtn[hidden]{display:none}
+.list.srch small{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;font:400 15px/1.45 var(--serif);color:var(--text);margin-top:3px}
+mark{background:rgba(217,164,65,.35);color:inherit;border-radius:3px;padding:0 1px}
+#view h2{margin-top:18px}

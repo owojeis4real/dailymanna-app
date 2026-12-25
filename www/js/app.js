@@ -100,8 +100,9 @@ async function meta() {
   if (!META) { META = await (await fetch('data/meta.json')).json(); }
   return META;
 }
-async function refreshMeta() {
-  if (ls.get('dm-meta-at', 0) > Date.now() - 86400000 && META && META.hymnbooks) return;
+async function refreshMeta(force) {
+  if (!force && ls.get('dm-meta-at', 0) > Date.now() - 86400000 && META && META.hymnbooks) return;
+  if (force && ls.get('dm-meta-at', 0) > Date.now() - 600000 && META && META.hymnbooks) return;
   try { const m = await getJSON(API + 'meta'); if (m && m.books) { META = m; ls.set('dm-meta', m); ls.set('dm-meta-at', Date.now()); } } catch (e) {}
 }
 const bk = id => META.books.find(b => b[0] === +id);
@@ -125,11 +126,19 @@ async function chapter(t, b, c) {
   const B = await bible(t);
   if (B && B.b && B.b[b] && B.b[b][c - 1]) {
     const wj = {}; for (let i = 1; i <= B.b[b][c - 1].length; i++) { const k = b + '.' + c + '.' + i; if (B.wj && B.wj[k]) wj[i] = B.wj[k]; }
+    if (b >= 40 && !Object.keys(wj).length) Object.assign(wj, await wjChapter(t, b, c));
     return { v: B.b[b][c - 1], wj, offline: true };
   }
   const key = 'ch-' + t + '-' + b + '-' + c;
   try { const r = await getJSON(API + 'chapter/' + t + '/' + b + '/' + c, 10000); const v = []; Object.keys(r.v).forEach(k => { v[+k - 1] = r.v[k]; }); const o = { v, wj: r.wj || {} }; ls.set(key, o); return o; }
   catch (e) { const o = ls.get(key, null); if (o) return o; return null; }
+}
+async function wjChapter(t, b, c) {                // words of Jesus for a saved/built-in Bible that has none – asked once from the website, then kept
+  const key = 'wj-' + t + '-' + b + '-' + c, have = ls.get(key, null);
+  if (have && (Object.keys(have.w).length || have.at > Date.now() - 7 * 86400000)) return have.w;
+  if (!navigator.onLine) return have ? have.w : {};
+  try { const r = await getJSON(API + 'chapter/' + t + '/' + b + '/' + c, 4000); const w = r && r.wj ? r.wj : {}; ls.set(key, { w, at: Date.now() }); return w; }
+  catch (e) { return have ? have.w : {}; }
 }
 async function verseText(t, b, c, v1, v2) { const ch = await chapter(t, b, c); if (!ch) return ''; const out = []; for (let i = v1; i <= (v2 || v1); i++) if (ch.v[i - 1]) out.push(ch.v[i - 1]); return out.join(' '); }
 
@@ -140,6 +149,7 @@ function setHead(title, opts = {}) {
   titleEl.textContent = title; actionsEl.innerHTML = opts.actions || '';
   backBtn.hidden = !!opts.root; document.title = title + ' – TrueVine Word';
   $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === opts.tab));
+  const sb = $('#srchBtn'); if (sb) sb.hidden = !!opts.nosearch;
 }
 backBtn.onclick = () => history.length > 1 ? history.back() : (location.hash = '#/today');
 async function route() {
@@ -158,6 +168,7 @@ async function route() {
     if (r === 'hymns') return await pHymns();
     if (r === 'hymnbook') return await pHymnBook(a);
     if (r === 'hymn') return await pHymn(a, +b);
+    if (r === 'search') return await pSearch(decodeURIComponent(a || ''));
     if (r === 'more') return pMore();
     if (r === 'my') return pMy(a || 'bm');
     if (r === 'dev') return await pDev(a);
@@ -225,6 +236,15 @@ async function pBooks() {
   $('#q').onkeydown = e => { if (e.key === 'Enter') goRef(e.target.value); };
   $('#q').oninput = e => { const q = e.target.value.trim().toLowerCase(); if (!q) return draw(); const m = META.books.filter(b => b[1].toLowerCase().includes(q.replace(/\s*\d+[:\s\d-]*$/, '') || q)); $('#bl').innerHTML = m.map(b => '<a href="#/book/' + b[0] + '">' + esc(b[1]) + '<small>' + b[2] + ' chapters</small></a>').join('') || '<p class="muted">Press Enter to open “' + esc(e.target.value) + '”.</p>'; };
   $('#trBtn').onclick = () => pickTranslation(() => pBooks());
+}
+function parseRef(s) {
+  const m = String(s).trim().match(/^(\d?\s*[a-z][a-z .']*?)\s*(\d+)?(?:[:.\s]+(\d+))?$/i); if (!m) return null;
+  const name = m[1].replace(/\s+/g, ' ').trim().toLowerCase(); const alias = { psalm: 'psalms', 'song of songs': 'song of solomon', revelations: 'revelation' };
+  const want = alias[name] || name; if (want.length < 2) return null;
+  const b = META.books.find(x => x[1].toLowerCase() === want) || META.books.find(x => x[1].toLowerCase().startsWith(want)) || META.books.find(x => x[1].toLowerCase().replace(/\s/g, '').startsWith(want.replace(/\s/g, '')));
+  if (!b) return null;
+  const c = m[2] ? Math.min(+m[2], b[2]) : 0;
+  return { b: b[0], c, v: m[3] ? +m[3] : 0, label: c ? refLabel(b[0], c, m[3] ? +m[3] : 0) : b[1], hash: c ? '#/read/' + b[0] + '/' + c + (m[3] ? '/' + m[3] : '') : '#/book/' + b[0] };
 }
 function goRef(s) {
   const m = String(s).trim().match(/^(\d?\s*[a-z][a-z .']*?)\s*(\d+)?(?:[:.\s]+(\d+))?$/i); if (!m) return toast('Try a reference like John 3:16');
@@ -409,23 +429,62 @@ async function pPlan(id) {
   $('#quit').onclick = () => { if (confirm('Stop this plan? Your progress will be removed.')) { delete mine[id]; ls.set('dm-plans', mine); location.hash = '#/plans'; } };
 }
 
+// ── search everything: references, books, hymns, Bible words ─────
+async function pSearch(q0) {
+  setHead('Search', { nosearch: 1 });
+  view.innerHTML = '<input class="search" id="sq" type="search" inputmode="search" enterkeyhint="search" placeholder="John 3:16, a word, or a hymn number" autocomplete="off" value="' + esc(q0) + '"><div id="sr"></div>';
+  const inp = $('#sq'), out = $('#sr');
+  const books = (META.hymnbooks || []); const hb = {};
+  for (const b of books) { try { hb[b.slug] = HYMNS[b.slug] || await idb.get('hymns-' + b.slug); } catch (e) {} }
+  let timer = 0;
+  const run = async () => {
+    const q = inp.value.trim(); history.replaceState(null, '', '#/search/' + encodeURIComponent(q));
+    if (!q) { out.innerHTML = '<p class="muted">Search the Bible, open a reference like <b>Romans 8:28</b>, or find a hymn by number or title.</p>'; return; }
+    let h = ''; const ql = q.toLowerCase();
+    const ref = parseRef(q); if (ref) h += '<ul class="list">' + li(ref.hash, '📖', 'Open ' + ref.label, 'Go straight there') + '</ul>';
+    const bm = META.books.filter(b => b[1].toLowerCase().includes(ql)).slice(0, 6);
+    if (bm.length && !ref) h += '<h2>Books</h2><ul class="list">' + bm.map(b => li('#/book/' + b[0], '📖', b[1], b[2] + ' chapters')).join('') + '</ul>';
+    const hy = [];
+    for (const b of books) { const d = hb[b.slug]; if (!d || !d.hymns) continue;
+      for (const x of d.hymns) { if (/^\d+$/.test(q) ? String(x[0]) === q : (x[1] + ' ' + x[2]).toLowerCase().includes(ql)) hy.push([b, x]); if (hy.length >= 20) break; } }
+    if (hy.length) h += '<h2>Hymns</h2><ul class="list">' + hy.map(([b, x]) => '<li><a class="hymnrow" href="#/hymn/' + esc(b.slug) + '/' + x[0] + '"><span class="grow"><b><small>' + esc(b.short) + ' ' + x[0] + '</small>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small></span>' + ICON.chev + '</a></li>').join('') + '</ul>';
+    else if (/^\d+$/.test(q) && !Object.keys(hb).length) h += '<p class="muted small">Open a hymn book once (Hymns tab) to search hymns here.</p>';
+    if (q.length >= 3 && !/^\d+$/.test(q)) {
+      const t = downloaded().includes(S.t) ? S.t : 'kjv', B = await bible(t); const words = ql.split(/\s+/).filter(Boolean); const hits = []; let n = 0;
+      if (B && B.b) for (const bid of Object.keys(B.b)) { const chs = B.b[bid]; for (let c = 0; c < chs.length; c++) for (let v = 0; v < chs[c].length; v++) { const tx = chs[c][v]; if (!tx) continue; const tl = tx.toLowerCase(); if (words.every(w => tl.includes(w))) { n++; if (hits.length < 60) hits.push([+bid, c + 1, v + 1, tx]); } } }
+      const mark = s2 => { let e = esc(s2); words.forEach(w => { e = e.replace(new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); }); return e; };
+      h += '<h2>In the Bible (' + esc(trName(t).abbr) + ')' + (n ? ' · ' + n + ' verse' + (n > 1 ? 's' : '') : '') + '</h2>';
+      h += hits.length ? '<ul class="list srch">' + hits.map(x => '<li><a class="li" href="#/read/' + x[0] + '/' + x[1] + '/' + x[2] + '"><span class="grow"><b>' + esc(refLabel(x[0], x[1], x[2])) + '</b><small>' + mark(x[3]) + '</small></span></a></li>').join('') + '</ul>' + (n > 60 ? '<p class="muted small">Showing the first 60. Add another word to narrow it down.</p>' : '') : '<p class="muted">No verses found.</p>';
+    }
+    out.innerHTML = h || '<p class="muted">Nothing found.</p>';
+  };
+  inp.oninput = () => { clearTimeout(timer); timer = setTimeout(run, 250); };
+  inp.onkeydown = e => { if (e.key === 'Enter') { const r = parseRef(inp.value); if (r) location.hash = r.hash; else run(); inp.blur(); } };
+  run(); if (!q0) setTimeout(() => inp.focus(), 60);
+}
+
 // ── hymns ───────────────────────────────────────────────────
 async function pHymns() {
   setHead('Hymns', { root: 1, tab: 'hymns' });
-  if (!META.hymnbooks || !META.hymnbooks.length) { await refreshMeta(); }
+  if (!META.hymnbooks || !META.hymnbooks.length) { await refreshMeta(); } else if (navigator.onLine) { await refreshMeta(true); }
   const hb = META.hymnbooks || [];
   if (!hb.length) { view.innerHTML = '<div class="empty"><b>Connect to the internet once</b>The hymn books download the first time you open them, then work offline.</div>'; return; }
   view.innerHTML = '<p class="muted">Choose your hymn book. It saves on your phone the first time, so you can sing offline in church.</p><ul class="list">' + hb.map(b => li('#/hymnbook/' + b.slug, '🎵', b.name, b.count + ' hymns')).join('') + '</ul>';
 }
 const HYMNS = {};
 async function hymnBook(slug) {
-  if (HYMNS[slug]) return HYMNS[slug];
-  let d = null; try { d = await idb.get('hymns-' + slug); } catch (e) {}
-  if (!d) { d = await getJSON(API + 'hymns/' + slug, 30000); if (d && d.hymns) await idb.set('hymns-' + slug, d); }
+  const want = ((META.hymnbooks || []).find(b => b.slug === slug) || {}).count;
+  if (HYMNS[slug] && (!want || !navigator.onLine || HYMNS[slug].hymns.length === want)) return HYMNS[slug];
+  let d = HYMNS[slug] || null; if (!d) { try { d = await idb.get('hymns-' + slug); } catch (e) {} }
+  if (d && d.hymns && want && d.hymns.length !== want && navigator.onLine) {      // the website's hymn book changed (e.g. numbering fixed) – get the new one now
+    try { const n = await getJSON(API + 'hymns/' + slug, 30000); if (n && n.hymns) { d = n; await idb.set('hymns-' + slug, n); ls.set('dm-hy-at-' + slug, Date.now()); } } catch (e) {}
+  }
+  if (!d) { d = await getJSON(API + 'hymns/' + slug, 30000); if (d && d.hymns) { await idb.set('hymns-' + slug, d); ls.set('dm-hy-at-' + slug, Date.now()); } }
   else if (navigator.onLine && (ls.get('dm-hy-at-' + slug, 0) < Date.now() - 7 * 86400000)) getJSON(API + 'hymns/' + slug, 30000).then(n => { if (n && n.hymns) { idb.set('hymns-' + slug, n); HYMNS[slug] = n; ls.set('dm-hy-at-' + slug, Date.now()); } }).catch(() => {});
   HYMNS[slug] = d; return d;
 }
 async function pHymnBook(slug) {
+  if (navigator.onLine) await refreshMeta(true);
   const meta2 = (META.hymnbooks || []).find(b => b.slug === slug);
   setHead(meta2 ? meta2.short || meta2.name : 'Hymns', { tab: 'hymns' });
   let d; try { d = await hymnBook(slug); } catch (e) { d = null; }
@@ -434,7 +493,7 @@ async function pHymnBook(slug) {
   const draw = q => {
     q = (q || '').trim().toLowerCase(); let rows = d.hymns;
     if (q) rows = /^\d+$/.test(q) ? rows.filter(h => String(h[0]).startsWith(q)) : rows.filter(h => (h[1] + ' ' + h[2]).toLowerCase().includes(q));
-    $('#hl').innerHTML = rows.slice(0, 300).map(h => '<li><a class="hymnrow" href="#/hymn/' + esc(slug) + '/' + h[0] + '"><span class="grow"><b><small>' + h[0] + '</small>' + esc(h[1]) + '</b><small>' + esc(h[2]) + '</small></span>' + ICON.chev + '</a></li>').join('') || '<li><span class="li muted" style="display:block;padding:14px 16px">No hymn found</span></li>';
+    $('#hl').innerHTML = rows.map(h => '<li><a class="hymnrow" href="#/hymn/' + esc(slug) + '/' + h[0] + '"><span class="grow"><b><small>' + h[0] + '</small>' + esc(h[1]) + '</b><small>' + esc(h[2]) + '</small></span>' + ICON.chev + '</a></li>').join('') || '<li><span class="li muted" style="display:block;padding:14px 16px">No hymn found</span></li>';
   };
   draw(''); $('#hq').oninput = e => draw(e.target.value);
 }
