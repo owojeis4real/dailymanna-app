@@ -69,7 +69,7 @@ function greet() { const h = new Date().getHours(); return h < 12 ? 'Good mornin
 function niceDate(s) { const d = s ? new Date(s + 'T12:00:00') : new Date(); return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); }
 
 // ── settings ────────────────────────────────────────────────
-const S = Object.assign({ t: 'kjv', fs: 20, theme: 'auto', red: true }, ls.get('dm-set', {}));
+const S = Object.assign({ t: 'kjv', fs: 20, theme: 'auto', red: true, vbv: true }, ls.get('dm-set', {}));
 if (S.dark !== undefined) { S.theme = S.dark ? 'dark' : 'auto'; delete S.dark; }
 const darkMQ = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 const isDark = () => S.theme === 'dark' || (S.theme === 'auto' && !!(darkMQ && darkMQ.matches));
@@ -77,12 +77,13 @@ if (darkMQ && darkMQ.addEventListener) darkMQ.addEventListener('change', () => a
 function saveSet() { ls.set('dm-set', S); applySet(); }
 function applySet() {
   document.documentElement.style.setProperty('--fs', S.fs + 'px');
-  const dk = isDark(); document.body.classList.toggle('dark', dk); const tb = $('#themeBtn'); if (tb) tb.innerHTML = dk ? ICON.sun : ICON.moon; document.body.classList.toggle('nored', !S.red);
+  const dk = isDark(); document.body.classList.toggle('dark', dk); const tb = $('#themeBtn'); if (tb) tb.innerHTML = dk ? ICON.sun : ICON.moon; document.body.classList.toggle('nored', !S.red); document.body.classList.toggle('vbv', S.vbv !== false);
   const SB = plug('StatusBar'); const mt = $('meta[name=theme-color]'); if (mt) mt.content = dk ? '#0f1714' : '#1f4d3a'; if (SB) { SB.setBackgroundColor({ color: dk ? '#0f1714' : '#1f4d3a' }).catch(() => {}); SB.setStyle({ style: 'DARK' }).catch(() => {}); }
 }
 
 function themeSeg() { return '<div class="opt"><span>Appearance</span><div class="seg mini">' + [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map(([k, l]) => '<button data-th="' + k + '"' + (S.theme === k ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</div></div>'; }
 function bindTheme(root) { $$('[data-th]', root).forEach(b => b.onclick = () => { S.theme = b.dataset.th; saveSet(); $$('[data-th]', root).forEach(x => x.classList.toggle('on', x === b)); }); }
+(function () { const tb = $('#themeBtn'); if (tb) { tb.onclick = () => toggleTheme(); tb.innerHTML = isDark() ? ICON.sun : ICON.moon; } })();
 function toggleTheme() { S.theme = isDark() ? 'light' : 'dark'; saveSet(); toast(S.theme === 'dark' ? 'Dark mode on' : 'Light mode on'); }
 
 // ── streak ──────────────────────────────────────────────────
@@ -184,7 +185,7 @@ window.addEventListener('hashchange', route);
 
 // ── Today ───────────────────────────────────────────────────
 async function pToday() {
-  setHead('TrueVine Word', { root: 1, tab: 'today', actions: '<button class="iconbtn" id="themeBtn" aria-label="Light or dark mode">' + (isDark() ? ICON.sun : ICON.moon) + '</button>' }); $('#themeBtn').onclick = toggleTheme;
+  setHead('TrueVine Word', { root: 1, tab: 'today' });
   const T = ls.get('dm-today', null); renderToday(T);
   if (!T || T.date !== ymd()) {
     try { const n = await getJSON(API + 'today'); if (n && n.votd) { ls.set('dm-today', n); if (!location.hash || /^#\/?(today)?$/.test(location.hash)) renderToday(n); scheduleReminders(); } }
@@ -308,7 +309,7 @@ async function pRead(b, c, focus) {
   else if (ch && !ch.offline && S.t !== 'kjv') note = '<div class="notice">Reading online. <button class="btn small out" id="dlNow">Save ' + esc(trName(S.t).abbr) + ' for offline</button></div>';
   if (!ch) { view.innerHTML = '<div class="empty"><b>Can\'t load this chapter</b>Check your internet connection.</div>'; return; }
   const hl = ls.get('dmb-hl', {}), bm = ls.get('dmb-bm', []), lastBm = bm[0];
-  let h = note + '<div class="reader"><h2 class="ch"><small>' + esc(trName(S.t).name || '') + '</small>' + esc(refLabel(b, c)) + '</h2><p>';
+  let h = note + '<div class="reader"><header class="chhead"><small>' + esc(trName(S.t).name || '') + '</small><span class="bk">' + esc(+b === 19 ? 'Psalm' : B[1]) + '</span><span class="cn">' + c + '</span></header><p>';
   ch.v.forEach((txt, i) => {
     if (!txt) return; const n = i + 1, k = b + '.' + c + '.' + n, col = hl[k];
     const body = ch.wj && ch.wj[n] ? cleanWj(ch.wj[n]) : esc(txt);
@@ -361,7 +362,9 @@ function clearSel() { if (!readCtx) return; readCtx.sel.forEach(n => { const el 
 function textSheet() {
   sheet('<h3>Text</h3><div class="opt"><span>Text size</span><div class="stepper"><button data-f="-1">A−</button><b id="fsv">' + S.fs + '</b><button data-f="1">A+</button></div></div>'
     + themeSeg()
-    + '<div class="opt"><span>Words of Jesus in red</span><label class="switch"><input type="checkbox" id="rd"' + (S.red ? ' checked' : '') + '><span></span></label></div>', p => {
+    + '<div class="opt"><span>Words of Jesus in red</span><label class="switch"><input type="checkbox" id="rd"' + (S.red ? ' checked' : '') + '><span></span></label></div>'
+    + '<div class="opt"><span>Each verse on its own line</span><label class="switch"><input type="checkbox" id="vb"' + (S.vbv !== false ? ' checked' : '') + '><span></span></label></div>', p => {
+    $('#vb', p).onchange = e => { S.vbv = e.target.checked; saveSet(); };
     $$('[data-f]', p).forEach(x => x.onclick = () => { S.fs = Math.max(15, Math.min(32, S.fs + +x.dataset.f)); $('#fsv').textContent = S.fs; saveSet(); });
     bindTheme(p);
     $('#rd', p).onchange = e => { S.red = e.target.checked; saveSet(); };
@@ -503,7 +506,7 @@ async function pHymn(slug, num) {
   if (!hy) { setHead('Hymn', { tab: 'hymns' }); view.innerHTML = '<div class="empty"><b>Hymn not found</b></div>'; return; }
   setHead(d.short + ' ' + num, { tab: 'hymns', actions: '<button class="iconbtn" id="hs" aria-label="Share">' + ICON.share + '</button><button class="iconbtn" id="aaBtn" aria-label="Text settings">Aa</button>' });
   let h = '<article class="hymn"><span class="no">' + esc(d.short) + ' ' + num + '</span><h2>' + esc(hy[1]) + '</h2>' + (hy[3] ? '<p class="muted small" style="font-family:var(--sans)">Words: ' + esc(hy[3]) + '</p>' : '');
-  if (hy[4].length) { let n = 0; hy[4].forEach(s => { h += '<div class="stanza' + (s[0] ? ' chorus' : '') + '">' + (s[0] ? '' : '<span class="n">' + (++n) + '</span>') + esc(s[1]) + '</div>'; }); }
+  if (hy[4].length) { let n = 0; hy[4].forEach(s => { h += '<div class="stanza' + (s[0] ? ' chorus' : '') + '">' + (s[0] ? '<span class="cl">Chorus</span>' : '<span class="n">' + (++n) + '</span>') + esc(s[1]) + '</div>'; }); }
   else h += '<p style="font-style:italic">“' + esc(hy[2]) + '…”</p><p class="muted small" style="font-family:var(--sans)">The words of this hymn are not available here. Please sing it from your hymn book.</p>';
   const i = d.hymns.indexOf(hy), pv = d.hymns[i - 1], nx = d.hymns[i + 1];
   h += '<nav class="chnav">' + (pv ? '<a class="btn out" href="#/hymn/' + esc(slug) + '/' + pv[0] + '">‹ ' + pv[0] + '</a>' : '<span></span>') + (nx ? '<a class="btn" href="#/hymn/' + esc(slug) + '/' + nx[0] + '">' + nx[0] + ' ›</a>' : '<span></span>') + '</nav></article>';
