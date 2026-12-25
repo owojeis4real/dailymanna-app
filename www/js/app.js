@@ -469,10 +469,12 @@ async function pChurch() {
   let d = ls.get('dm-church-data', null); const draw = () => {
     if (!d) { view.innerHTML = '<div class="empty"><b>Can\'t load your church</b>Check your internet connection.</div>'; return; }
     let h = '<div class="hello"><span class="muted">' + (d.date ? esc(niceDay(d.date)) : 'Nothing posted yet') + (d.title ? ' · ' + esc(d.title) : '') + '</span><b>' + esc(d.church) + '</b></div>';
+    const ord = d.order || [], t12 = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? ((+m[1] % 12) || 12) + ':' + m[2] + (+m[1] < 12 ? ' AM' : ' PM') : ''; };
+    if (ord.length) h += '<h2>Order of service</h2><ul class="list">' + ord.map(o => '<li><span class="li" style="display:flex;gap:12px;align-items:baseline;padding:14px 16px"><b style="min-width:4.8em;color:var(--gold-ink,#9a6612)">' + esc(t12(o.time) || '•') + '</b><span class="grow"><b>' + esc(o.title) + '</b>' + (o.who || o.minutes ? '<small class="muted" style="display:block">' + esc([o.who, o.minutes ? o.minutes + ' min' : ''].filter(Boolean).join(' · ')) + '</small>' : '') + '</span></span></li>').join('') + '</ul>';
     if (d.readings.length) h += '<h2>Bible readings</h2><ul class="list">' + d.readings.map(r => r.b ? li('#/read/' + r.b + '/' + r.c + (r.v1 ? '/' + r.v1 : ''), '📖', r.text, 'Tap to read') : '<li><span class="li" style="display:block;padding:15px 16px"><b>' + esc(r.text) + '</b></span></li>').join('') + '</ul>';
     if (d.hymns.length) h += '<h2>Hymns</h2><ul class="list">' + d.hymns.map(x => x.num ? '<li><a class="hymnrow" href="#/hymn/' + esc(x.book) + '/' + x.num + '"><span class="grow"><b><small>' + x.num + '</small>' + esc(x.title || x.short) + '</b><small>' + esc(x.short) + '</small></span>' + ICON.chev + '</a></li>' : '<li><span class="li" style="display:block;padding:15px 16px"><b>' + esc(x.text) + '</b></span></li>').join('') + '</ul>';
     if (d.notes) h += '<h2>Notices</h2><div class="card" style="white-space:pre-line">' + esc(d.notes) + '</div>';
-    if (!d.readings.length && !d.hymns.length && !d.notes) h += '<div class="empty"><b>Nothing posted yet</b>Your media team hasn\'t posted this service yet.</div>';
+    if (!d.readings.length && !d.hymns.length && !d.notes && !ord.length) h += '<div class="empty"><b>Nothing posted yet</b>Your media team hasn\'t posted this service yet.</div>';
     h += '<p class="muted small" style="margin-top:18px">Church code <b>' + esc(code) + '</b> · <a href="#" id="cl">Change church</a></p>';
     view.innerHTML = h; $('#cl').onclick = e => { e.preventDefault(); ls.set('dm-church', ''); ls.set('dm-church-data', null); pChurch(); };
   };
