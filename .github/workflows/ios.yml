@@ -1,0 +1,94 @@
+# Builds the TrueVine Word iPhone app on every push, and sends it to TestFlight / App Store Connect.
+# Without the Apple secrets it only checks that the app builds (for the iPhone simulator).
+# Secrets (GitHub → Settings → Secrets and variables → Actions):
+#   APPLE_TEAM_ID     10-character Team ID (developer.apple.com → Membership)
+#   ASC_KEY_ID        App Store Connect API key ID
+#   ASC_ISSUER_ID     App Store Connect API issuer ID
+#   ASC_KEY_P8        the whole text of the AuthKey_XXXX.p8 file
+name: Build iPhone app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      HAS_KEY: ${{ secrets.ASC_KEY_P8 != '' && secrets.APPLE_TEAM_ID != '' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode*.app | sort -V | tail -1); sudo xcode-select -s "$X"; xcodebuild -version
+
+      - name: Install
+        run: npm ci
+
+      - name: Create the iPhone project
+        run: |
+          npx cap add ios
+          VERSION=$(node -p "require('./package.json').version")
+          P=ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' "s/MARKETING_VERSION = [^;]*;/MARKETING_VERSION = $VERSION;/g; s/CURRENT_PROJECT_VERSION = [^;]*;/CURRENT_PROJECT_VERSION = ${{ github.run_number }};/g; s/TARGETED_DEVICE_FAMILY = \"1,2\";/TARGETED_DEVICE_FAMILY = 1;/g" $P
+          PL=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $PL
+          /usr/libexec/PlistBuddy -c "Delete :UIRequiredDeviceCapabilities" $PL || true
+          /usr/libexec/PlistBuddy -c "Add :UIRequiredDeviceCapabilities array" -c "Add :UIRequiredDeviceCapabilities:0 string arm64" $PL
+          /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" $PL || true
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait" $PL
+          # links like truevine://open/#/read/43/3 open the app
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" -c "Add :CFBundleURLTypes:0 dict" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string truevine" $PL
+          grep -n "MARKETING_VERSION\|CURRENT_PROJECT_VERSION" $P | head -2
+
+      - name: App icon and splash screen
+        run: npm run assets:ios
+
+      - name: Copy the app into the iPhone project
+        run: npx cap sync ios
+
+      - name: Check it builds (simulator, no signing)
+        if: env.HAS_KEY != 'true'
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -n "error:" build.log | head -30; tail -40 build.log; exit 1; }
+          echo "::notice::The app builds. Add the 4 Apple secrets to send it to TestFlight."
+
+      - name: Build, sign and send to App Store Connect
+        if: env.HAS_KEY == 'true'
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISS: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          TEAM=$(printf '%s' "$TEAM" | tr -d '[:space:]'); KID=$(printf '%s' "$KID" | tr -d '[:space:]'); ISS=$(printf '%s' "$ISS" | tr -d '[:space:]')
+          mkdir -p ~/.appstoreconnect/private_keys; KEY=~/.appstoreconnect/private_keys/AuthKey_$KID.p8
+          printf '%s\n' "$P8" > "$KEY"
+          grep -q "BEGIN PRIVATE KEY" "$KEY" || { echo "::error::ASC_KEY_P8 must be the whole text of the .p8 file, including the BEGIN and END lines."; exit 1; }
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $KEY -authenticationKeyID $KID -authenticationKeyIssuerID $ISS"
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath build/App.xcarchive DEVELOPMENT_TEAM=$TEAM CODE_SIGN_STYLE=Automatic $AUTH archive > archive.log 2>&1 || { grep -n "error:" archive.log | head -30; tail -40 archive.log; exit 1; }
+          echo "archive OK"
+          cat > build/Export.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath build/App.xcarchive -exportOptionsPlist build/Export.plist -exportPath build/out $AUTH > export.log 2>&1 || { grep -n "error" export.log | head -30; tail -40 export.log; exit 1; }
+          tail -5 export.log
+          rm -f "$KEY"
+          echo "::notice::Sent build ${{ github.run_number }} to App Store Connect. It shows in TestFlight after Apple processes it (5–30 minutes)."

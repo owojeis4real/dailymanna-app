@@ -3,6 +3,7 @@
 'use strict';
 const SITE = 'https://www.truevineword.com', API = (localStorage.getItem('dm-api') || SITE) + '/api/';
 const Cap = window.Capacitor, NATIVE = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
+const IOS = !!(Cap && Cap.getPlatform && Cap.getPlatform() === 'ios');
 const plug = n => (Cap && Cap.Plugins && Cap.Plugins[n]) || null;
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -562,7 +563,8 @@ async function hymnTune(slug, num, hy) {
   // check with an audio element (works across sites without CORS, unlike fetch)
   const ok = await new Promise(res => { const p = new Audio(); let done = false; const fin = v => { if (done) return; done = true; p.src = ''; res(v); };
     p.preload = 'metadata'; p.onloadedmetadata = () => fin(true); p.onerror = () => fin(false); setTimeout(() => fin(null), 8000); p.src = u; });
-  if (ok === null) return null; known[u] = ok; ls.set('dm-tunes', known); return ok ? u : null;
+  if (ok === null) return IOS ? u : null;   // iPhones don't load audio before a tap: show the player, it says so if the tune is missing
+  known[u] = ok; ls.set('dm-tunes', known); return ok ? u : null;
 }
 function tunePlayer(box, url) {
   box.innerHTML = '<div class="tune"><button class="tbtn" id="tp" aria-label="Play the tune"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button><div class="tmid"><b>Hymn tune</b><div class="tbar"><i id="tf"></i></div></div><span class="ttime" id="tt">0:00</span></div>';
