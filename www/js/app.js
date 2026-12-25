@@ -547,12 +547,38 @@ async function pHymnBook(slug) {
   };
   draw(''); $('#hq').oninput = e => draw(e.target.value);
 }
+// ── hymn tunes: instrumental recordings on the website (audio/hymns/<1200-book>-<number>.mp3) ──
+const normL = x => String(x || '').toLowerCase().replace(/[’‘']/g, '').replace(/[^a-z]+/g, '');
+async function hymnTune(slug, num, hy) {
+  if (!navigator.onLine) return null;
+  const big = (META.hymnbooks || []).find(b => /1200/.test(b.short)); if (!big) return null;
+  let n = slug === big.slug ? num : 0;
+  if (!n) { let B; try { B = await hymnBook(big.slug); } catch (e) { B = null; } const k = normL(hy[2]).slice(0, 34); const m = B && k && B.hymns.find(x => normL(x[2]).slice(0, 34) === k); if (m) n = m[0]; }
+  if (!n) return null;
+  const u = API.replace(/api\/$/, '') + 'audio/hymns/' + big.slug + '-' + n + '.mp3', known = ls.get('dm-tunes', {});
+  if (u in known) return known[u] ? u : null;
+  // check with an audio element (works across sites without CORS, unlike fetch)
+  const ok = await new Promise(res => { const p = new Audio(); let done = false; const fin = v => { if (done) return; done = true; p.src = ''; res(v); };
+    p.preload = 'metadata'; p.onloadedmetadata = () => fin(true); p.onerror = () => fin(false); setTimeout(() => fin(null), 8000); p.src = u; });
+  if (ok === null) return null; known[u] = ok; ls.set('dm-tunes', known); return ok ? u : null;
+}
+function tunePlayer(box, url) {
+  box.innerHTML = '<div class="tune"><button class="tbtn" id="tp" aria-label="Play the tune"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button><div class="tmid"><b>Hymn tune</b><div class="tbar"><i id="tf"></i></div></div><span class="ttime" id="tt">0:00</span></div>';
+  const a = new Audio(url), btn = $('#tp', box), fill = $('#tf', box), tt = $('#tt', box); a.preload = 'none';
+  const fmt = x => isFinite(x) ? Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0') : '0:00';
+  const icon = on => btn.innerHTML = on ? '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+  btn.onclick = () => { if (a.paused) { a.play().catch(() => toast('Can\'t play the tune – check your internet')); } else a.pause(); };
+  a.onplay = () => { icon(true); box.firstChild.classList.add('on'); }; a.onpause = () => icon(false); a.onended = () => { icon(false); fill.style.width = '0'; };
+  a.ontimeupdate = () => { fill.style.width = (a.duration ? a.currentTime / a.duration * 100 : 0) + '%'; tt.textContent = fmt(a.duration ? a.duration - a.currentTime : 0); };
+  $('.tbar', box).onclick = e => { if (!a.duration) return; const r = e.currentTarget.getBoundingClientRect(); a.currentTime = (e.clientX - r.left) / r.width * a.duration; };
+  speakingStop = () => { a.pause(); a.src = ''; };
+}
 async function pHymn(slug, num) {
   let d; try { d = await hymnBook(slug); } catch (e) { d = null; }
   const hy = d && d.hymns.find(h => h[0] === num);
   if (!hy) { setHead('Hymn', { tab: 'hymns' }); view.innerHTML = '<div class="empty"><b>Hymn not found</b></div>'; return; }
   setHead(d.short + ' ' + num, { tab: 'hymns', actions: '<button class="iconbtn" id="hs" aria-label="Share">' + ICON.share + '</button><button class="iconbtn" id="aaBtn" aria-label="Text settings">Aa</button>' });
-  let h = '<article class="hymn"><span class="no">' + esc(d.short) + ' ' + num + '</span><h2>' + esc(hy[1]) + '</h2>' + (hy[3] ? '<p class="muted small" style="font-family:var(--sans)">Words: ' + esc(hy[3]) + '</p>' : '');
+  let h = '<article class="hymn"><span class="no">' + esc(d.short) + ' ' + num + '</span><h2>' + esc(hy[1]) + '</h2>' + (hy[3] ? '<p class="muted small" style="font-family:var(--sans)">Words: ' + esc(hy[3]) + '</p>' : '') + '<div id="tune"></div>';
   if (hy[4].length) { let n = 0; hy[4].forEach(s => { h += '<div class="stanza' + (s[0] ? ' chorus' : '') + '">' + (s[0] ? '<span class="cl">Chorus</span>' : '<span class="n">' + (++n) + '</span>') + esc(s[1]) + '</div>'; }); }
   else h += '<p style="font-style:italic">“' + esc(hy[2]) + '…”</p><p class="muted small" style="font-family:var(--sans)">The words of this hymn are not available here. Please sing it from your hymn book.</p>';
   const i = d.hymns.indexOf(hy), pv = d.hymns[i - 1], nx = d.hymns[i + 1];
@@ -560,6 +586,7 @@ async function pHymn(slug, num) {
   view.innerHTML = h;
   $('#aaBtn').onclick = textSheet;
   swipeNav(view, $('.chnav a.btn.out', view), $('.chnav a.btn:not(.out)', view)); ls.set('dm-lasthymn', { slug, num, at: Date.now() });
+  hymnTune(slug, num, hy).then(u => { const t = $('#tune'); if (!u || !t || !location.hash.startsWith('#/hymn/' + slug + '/' + num)) return; tunePlayer(t, u); });
   $('#hs').onclick = () => share(d.short + ' ' + num + ': ' + hy[1] + '\n\n' + (hy[4].length ? hy[4].map(s => s[1]).join('\n\n') : hy[2]) + '\n\nTrueVine Word', SITE + '/hymns/' + slug + '/' + num);
 }
 
