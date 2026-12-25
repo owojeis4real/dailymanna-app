@@ -469,10 +469,12 @@ async function pChurch() {
   let d = ls.get('dm-church-data', null); const draw = () => {
     if (!d) { view.innerHTML = '<div class="empty"><b>Can\'t load your church</b>Check your internet connection.</div>'; return; }
     let h = '<div class="hello"><span class="muted">' + (d.date ? esc(niceDay(d.date)) : 'Nothing posted yet') + (d.title ? ' · ' + esc(d.title) : '') + '</span><b>' + esc(d.church) + '</b></div>';
+    const ord = d.order || [], t12 = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? ((+m[1] % 12) || 12) + ':' + m[2] + (+m[1] < 12 ? ' AM' : ' PM') : ''; };
+    if (ord.length) h += '<h2>Order of service</h2><ul class="list">' + ord.map(o => '<li><span class="li" style="display:flex;gap:12px;align-items:baseline;padding:14px 16px"><b style="min-width:4.8em;color:var(--gold-ink,#9a6612)">' + esc(t12(o.time) || '•') + '</b><span class="grow"><b>' + esc(o.title) + '</b>' + (o.who || o.minutes ? '<small class="muted" style="display:block">' + esc([o.who, o.minutes ? o.minutes + ' min' : ''].filter(Boolean).join(' · ')) + '</small>' : '') + '</span></span></li>').join('') + '</ul>';
     if (d.readings.length) h += '<h2>Bible readings</h2><ul class="list">' + d.readings.map(r => r.b ? li('#/read/' + r.b + '/' + r.c + (r.v1 ? '/' + r.v1 : ''), '📖', r.text, 'Tap to read') : '<li><span class="li" style="display:block;padding:15px 16px"><b>' + esc(r.text) + '</b></span></li>').join('') + '</ul>';
     if (d.hymns.length) h += '<h2>Hymns</h2><ul class="list">' + d.hymns.map(x => x.num ? '<li><a class="hymnrow" href="#/hymn/' + esc(x.book) + '/' + x.num + '"><span class="grow"><b><small>' + x.num + '</small>' + esc(x.title || x.short) + '</b><small>' + esc(x.short) + '</small></span>' + ICON.chev + '</a></li>' : '<li><span class="li" style="display:block;padding:15px 16px"><b>' + esc(x.text) + '</b></span></li>').join('') + '</ul>';
     if (d.notes) h += '<h2>Notices</h2><div class="card" style="white-space:pre-line">' + esc(d.notes) + '</div>';
-    if (!d.readings.length && !d.hymns.length && !d.notes) h += '<div class="empty"><b>Nothing posted yet</b>Your media team hasn\'t posted this service yet.</div>';
+    if (!d.readings.length && !d.hymns.length && !d.notes && !ord.length) h += '<div class="empty"><b>Nothing posted yet</b>Your media team hasn\'t posted this service yet.</div>';
     h += '<p class="muted small" style="margin-top:18px">Church code <b>' + esc(code) + '</b> · <a href="#" id="cl">Change church</a></p>';
     view.innerHTML = h; $('#cl').onclick = e => { e.preventDefault(); ls.set('dm-church', ''); ls.set('dm-church-data', null); pChurch(); };
   };
@@ -530,7 +532,7 @@ async function hymnBook(slug) {
     try { const n = await getJSON(API + 'hymns/' + slug, 30000); if (n && n.hymns) { d = n; await idb.set('hymns-' + slug, n); ls.set('dm-hy-at-' + slug, Date.now()); } } catch (e) {}
   }
   if (!d) { d = await getJSON(API + 'hymns/' + slug, 30000); if (d && d.hymns) { await idb.set('hymns-' + slug, d); ls.set('dm-hy-at-' + slug, Date.now()); } }
-  else if (navigator.onLine && (ls.get('dm-hy-at-' + slug, 0) < Date.now() - 7 * 86400000)) getJSON(API + 'hymns/' + slug, 30000).then(n => { if (n && n.hymns) { idb.set('hymns-' + slug, n); HYMNS[slug] = n; ls.set('dm-hy-at-' + slug, Date.now()); } }).catch(() => {});
+  else if (navigator.onLine && (ls.get('dm-hy-at-' + slug, 0) < Date.now() - 86400000)) getJSON(API + 'hymns/' + slug, 30000).then(n => { if (n && n.hymns) { idb.set('hymns-' + slug, n); HYMNS[slug] = n; ls.set('dm-hy-at-' + slug, Date.now()); } }).catch(() => {});
   HYMNS[slug] = d; return d;
 }
 async function pHymnBook(slug) {
@@ -580,6 +582,10 @@ async function pHymn(slug, num) {
   setHead(d.short + ' ' + num, { tab: 'hymns', actions: '<button class="iconbtn" id="hs" aria-label="Share">' + ICON.share + '</button><button class="iconbtn" id="aaBtn" aria-label="Text settings">Aa</button>' });
   let h = '<article class="hymn"><span class="no">' + esc(d.short) + ' ' + num + '</span><h2>' + esc(hy[1]) + '</h2>' + (hy[3] ? '<p class="muted small" style="font-family:var(--sans)">Words: ' + esc(hy[3]) + '</p>' : '') + '<div id="tune"></div>';
   if (hy[4].length) { let n = 0; hy[4].forEach(s => { h += '<div class="stanza' + (s[0] ? ' chorus' : '') + '">' + (s[0] ? '<span class="cl">Chorus</span>' : '<span class="n">' + (++n) + '</span>') + esc(s[1]) + '</div>'; }); }
+  else if (navigator.onLine && !pHymn.retry && ls.get('dm-hy-at-' + slug, 0) < Date.now() - 600000) {   // words may have been added since – fetch the book again once
+    pHymn.retry = 1; try { const n = await getJSON(API + 'hymns/' + slug, 20000); if (n && n.hymns) { await idb.set('hymns-' + slug, n); HYMNS[slug] = n; ls.set('dm-hy-at-' + slug, Date.now()); } } catch (e) {}
+    const again = await pHymn(slug, num); pHymn.retry = 0; return again;
+  }
   else h += '<p style="font-style:italic">“' + esc(hy[2]) + '…”</p><p class="muted small" style="font-family:var(--sans)">The words of this hymn are not available here. Please sing it from your hymn book.</p>';
   const i = d.hymns.indexOf(hy), pv = d.hymns[i - 1], nx = d.hymns[i + 1];
   h += '<nav class="chnav">' + (pv ? '<a class="btn out" href="#/hymn/' + esc(slug) + '/' + pv[0] + '">‹ ' + pv[0] + '</a>' : '<span></span>') + (nx ? '<a class="btn" href="#/hymn/' + esc(slug) + '/' + nx[0] + '">' + nx[0] + ' ›</a>' : '<span></span>') + '</nav></article>';
