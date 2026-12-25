@@ -78,7 +78,7 @@ function saveSet() { ls.set('dm-set', S); applySet(); }
 function applySet() {
   document.documentElement.style.setProperty('--fs', S.fs + 'px');
   const dk = isDark(); document.body.classList.toggle('dark', dk); const tb = $('#themeBtn'); if (tb) tb.innerHTML = dk ? ICON.sun : ICON.moon; document.body.classList.toggle('nored', !S.red); document.body.classList.toggle('vbv', S.vbv !== false);
-  const SB = plug('StatusBar'); const mt = $('meta[name=theme-color]'); if (mt) mt.content = dk ? '#0f1714' : '#1f4d3a'; if (SB) { SB.setBackgroundColor({ color: dk ? '#0f1714' : '#1f4d3a' }).catch(() => {}); SB.setStyle({ style: 'DARK' }).catch(() => {}); }
+  const SB = plug('StatusBar'); const mt = $('meta[name=theme-color]'); if (mt) mt.content = dk ? '#0b1210' : '#f6f8f6'; if (SB) { SB.setBackgroundColor({ color: dk ? '#0b1210' : '#f6f8f6' }).catch(() => {}); SB.setStyle({ style: dk ? 'DARK' : 'LIGHT' }).catch(() => {}); }
 }
 
 function themeSeg() { return '<div class="opt"><span>Appearance</span><div class="seg mini">' + [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map(([k, l]) => '<button data-th="' + k + '"' + (S.theme === k ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</div></div>'; }
@@ -87,7 +87,7 @@ function bindTheme(root) { $$('[data-th]', root).forEach(b => b.onclick = () => 
 function toggleTheme() { S.theme = isDark() ? 'light' : 'dark'; saveSet(); toast(S.theme === 'dark' ? 'Dark mode on' : 'Light mode on'); }
 
 // ── streak ──────────────────────────────────────────────────
-function markDay() { const d = ls.get('dmb-days', []); const t = ymd(); if (!d.includes(t)) { d.push(t); ls.set('dmb-days', d.slice(-400)); } }
+function markDay() { const d = ls.get('dmb-days', []); const t = ymd(); if (!d.includes(t)) { d.push(t); ls.set('dmb-days', d.slice(-400)); const LN = plug('LocalNotifications'); if (LN) LN.cancel({ notifications: [{ id: 2000 }] }).catch(() => {}); } }
 function streak() {
   const set = new Set(ls.get('dmb-days', [])); let n = 0; const d = new Date();
   if (!set.has(ymd(d))) d.setDate(d.getDate() - 1);
@@ -155,7 +155,7 @@ function setHead(title, opts = {}) {
 backBtn.onclick = () => history.length > 1 ? history.back() : (location.hash = '#/today');
 async function route() {
   if (speakingStop) { speakingStop(); speakingStop = null; }
-  closeSheet();
+  closeSheet(); clearSwipe(); if (readCtx && readCtx.off) { readCtx.off(); readCtx.off = null; }
   const parts = (location.hash.replace(/^#\/?/, '') || 'today').split('/'); const [r, a, b, c] = parts;
   view.scrollTop = 0; view.innerHTML = '<div class="spin"></div>';
   await meta();
@@ -169,6 +169,7 @@ async function route() {
     if (r === 'hymns') return await pHymns();
     if (r === 'hymnbook') return await pHymnBook(a);
     if (r === 'hymn') return await pHymn(a, +b);
+    if (r === 'church') return await pChurch();
     if (r === 'search') return await pSearch(decodeURIComponent(a || ''));
     if (r === 'more') return pMore();
     if (r === 'my') return pMy(a || 'bm');
@@ -181,7 +182,16 @@ async function route() {
     location.hash = '#/today';
   } catch (e) { console.error(e); view.innerHTML = '<div class="empty"><b>Something went wrong</b>Please go back and try again.</div>'; }
 }
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => route().then(contBar));
+// floating "Continue reading" bar on the Bible, Plans and Hymns tabs
+function contBar() {
+  let bar = $('#contbar'); const r = (location.hash.replace(/^#\/?/, '') || 'today').split('/')[0], last = ls.get('dmb-last', null);
+  const show = last && ['bible', 'plans', 'hymns', 'book', 'hymnbook', 'more'].includes(r) && last.at > Date.now() - 14 * 86400000 && bk(last.b);
+  if (!show) { if (bar) bar.hidden = true; return; }
+  if (!bar) { bar = document.createElement('a'); bar.id = 'contbar'; document.getElementById('app').appendChild(bar); }
+  bar.href = '#/read/' + last.b + '/' + last.c; bar.hidden = false;
+  bar.innerHTML = '<span class="cb-ic">' + ICON.book + '</span><span class="cb-t"><small>Continue reading</small><b>' + esc(refLabel(last.b, last.c)) + ' · ' + esc(trName(last.t || 'kjv').abbr) + '</b></span>' + ICON.chev;
+}
 
 // ── Today ───────────────────────────────────────────────────
 async function pToday() {
@@ -205,6 +215,9 @@ async function renderToday(T) {
   if (d) h += '<a class="card dev" href="#/dev/today"><span class="label">Today\'s devotional</span><h3>' + esc(d.title) + '</h3><p class="muted small">' + esc(d.ref) + '</p><p>' + esc(strip(d.body).slice(0, 170)) + '…</p><span class="btn small out">Read devotional</span></a>';
   else h += '<a class="card" href="#/devs"><span class="label">Devotionals</span><b>Read past devotionals</b></a>';
   if (T && T.hymn) h += '<a class="card continue" href="#/hymn/' + esc(T.hymn.book) + '/' + T.hymn.num + '"><span class="dot">🎵</span><div><span class="label">Hymn of the day · ' + esc(T.hymn.short) + ' ' + T.hymn.num + '</span><b>' + esc(T.hymn.title) + '</b><small class="muted">' + esc(T.hymn.first) + '</small></div>' + ICON.chev + '</a>';
+  const CD = ls.get('dm-church-data', null);
+  if (ls.get('dm-church', '') && CD && CD.date && CD.date >= ymd(new Date(Date.now() - 86400000))) h += '<a class="card continue" href="#/church"><span class="dot">⛪</span><div><span class="label">' + (CD.date === ymd() ? 'Today' : esc(niceDay(CD.date))) + ' at ' + esc(CD.church) + '</span><b>' + esc([CD.readings.length ? CD.readings.length + ' reading' + (CD.readings.length > 1 ? 's' : '') : '', CD.hymns.length ? CD.hymns.length + ' hymn' + (CD.hymns.length > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') || 'Service details') + '</b><small class="muted">' + esc(CD.title || 'Tap to follow along') + '</small></div>' + ICON.chev + '</a>';
+  if (ls.get('dm-church', '')) churchData(true).then(n => { if (n && (!CD || n.updated !== CD.updated) && /^#\/?(today)?$/.test(location.hash || '#/today')) renderToday(T); });
   h += '<h2>Grow and pray</h2><ul class="list">'
     + li('', '💬', 'Ask the Bible', 'Questions answered with Bible verses', 'web:/ask')
     + li('', '🙏', 'Prayer wall', 'Share a request, pray for others', 'web:/prayer-wall')
@@ -327,7 +340,12 @@ async function pRead(b, c, focus) {
   $('#aaBtn').onclick = textSheet;
   $('#lsBtn').onclick = () => listen(b, c, ch);
   const dn = $('#dlNow'); if (dn) dn.onclick = async () => { if (await downloadBible(S.t, dn)) pRead(b, c); };
+  const posKey = b + '.' + c, POS = ls.get('dm-pos', {});
   if (focus) { const el = $('.v[data-v="' + focus + '"]', view); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('sel'); setTimeout(() => el.classList.remove('sel'), 1800); } }
+  else if (POS[posKey] && POS[posKey].y > 80) { view.scrollTop = POS[posKey].y; toast('Back where you stopped'); }
+  let posT = 0; const savePos = () => { clearTimeout(posT); posT = setTimeout(() => { const P = ls.get('dm-pos', {}); P[posKey] = { y: Math.round(view.scrollTop), at: Date.now() }; const keys = Object.keys(P).sort((x, y) => P[y].at - P[x].at).slice(0, 60); const o = {}; keys.forEach(k => o[k] = P[k]); ls.set('dm-pos', o); }, 400); };
+  view.addEventListener('scroll', savePos); readCtx.off = () => view.removeEventListener('scroll', savePos);
+  swipeNav(view, $('.chnav a.btn.out', view), $('.chnav a.btn:not(.out)', view));
   // count the chapter as read once they reach the end
   const onScroll = () => { if (view.scrollTop + view.clientHeight > view.scrollHeight - 160) { const r = new Set(ls.get('dm-read', [])); r.add(b + '.' + c); ls.set('dm-read', [...r]); markDay(); view.removeEventListener('scroll', onScroll); } };
   view.addEventListener('scroll', onScroll); setTimeout(onScroll, 1500);
@@ -432,6 +450,35 @@ async function pPlan(id) {
   $('#quit').onclick = () => { if (confirm('Stop this plan? Your progress will be removed.')) { delete mine[id]; ls.set('dm-plans', mine); location.hash = '#/plans'; } };
 }
 
+// ── Today in church: readings and hymns posted by the church's media team (truevineword.com/church.php) ──
+const niceDay = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return d; } };
+async function churchData(fresh) {
+  const code = ls.get('dm-church', ''); if (!code) return null; const old = ls.get('dm-church-data', null);
+  if (!fresh && old) return old;
+  try { const d = await getJSON(API.replace(/api\/$/, '') + 'church.php?c=' + encodeURIComponent(code) + '&json=1&_=' + Date.now(), 10000); if (d && d.code) { ls.set('dm-church-data', d); return d; } } catch (e) {}
+  return old;
+}
+async function pChurch() {
+  setHead('Today in church', { tab: 'more' });
+  const code = ls.get('dm-church', '');
+  if (!code) {
+    view.innerHTML = '<div class="card"><span class="label">Join your church</span><p>Enter the church code from your media team to see the Bible readings and hymns for each service.</p><input class="search" id="cc" maxlength="12" placeholder="Church code, e.g. KHGMMERCY" autocapitalize="characters" style="background-image:none;padding-left:16px"><button class="btn" id="cj" style="width:100%">Join</button></div><p class="muted small">Media team? Set up your church at truevineword.com/church.php – it\'s free.</p>';
+    const join = async () => { const v = $('#cc').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v.length < 3) return toast('Enter the church code'); ls.set('dm-church', v); const d = await churchData(true); if (!d || d.code !== v) { ls.set('dm-church', ''); ls.set('dm-church-data', null); return toast('No church with that code'); } pChurch(); };
+    $('#cj').onclick = join; $('#cc').onkeydown = e => { if (e.key === 'Enter') join(); }; return;
+  }
+  let d = ls.get('dm-church-data', null); const draw = () => {
+    if (!d) { view.innerHTML = '<div class="empty"><b>Can\'t load your church</b>Check your internet connection.</div>'; return; }
+    let h = '<div class="hello"><span class="muted">' + (d.date ? esc(niceDay(d.date)) : 'Nothing posted yet') + (d.title ? ' · ' + esc(d.title) : '') + '</span><b>' + esc(d.church) + '</b></div>';
+    if (d.readings.length) h += '<h2>Bible readings</h2><ul class="list">' + d.readings.map(r => r.b ? li('#/read/' + r.b + '/' + r.c + (r.v1 ? '/' + r.v1 : ''), '📖', r.text, 'Tap to read') : '<li><span class="li" style="display:block;padding:15px 16px"><b>' + esc(r.text) + '</b></span></li>').join('') + '</ul>';
+    if (d.hymns.length) h += '<h2>Hymns</h2><ul class="list">' + d.hymns.map(x => x.num ? '<li><a class="hymnrow" href="#/hymn/' + esc(x.book) + '/' + x.num + '"><span class="grow"><b><small>' + x.num + '</small>' + esc(x.title || x.short) + '</b><small>' + esc(x.short) + '</small></span>' + ICON.chev + '</a></li>' : '<li><span class="li" style="display:block;padding:15px 16px"><b>' + esc(x.text) + '</b></span></li>').join('') + '</ul>';
+    if (d.notes) h += '<h2>Notices</h2><div class="card" style="white-space:pre-line">' + esc(d.notes) + '</div>';
+    if (!d.readings.length && !d.hymns.length && !d.notes) h += '<div class="empty"><b>Nothing posted yet</b>Your media team hasn\'t posted this service yet.</div>';
+    h += '<p class="muted small" style="margin-top:18px">Church code <b>' + esc(code) + '</b> · <a href="#" id="cl">Change church</a></p>';
+    view.innerHTML = h; $('#cl').onclick = e => { e.preventDefault(); ls.set('dm-church', ''); ls.set('dm-church-data', null); pChurch(); };
+  };
+  draw(); const n = await churchData(true); if (n && location.hash.startsWith('#/church')) { d = n; draw(); }
+}
+
 // ── search everything: references, books, hymns, Bible words ─────
 async function pSearch(q0) {
   setHead('Search', { nosearch: 1 });
@@ -512,6 +559,7 @@ async function pHymn(slug, num) {
   h += '<nav class="chnav">' + (pv ? '<a class="btn out" href="#/hymn/' + esc(slug) + '/' + pv[0] + '">‹ ' + pv[0] + '</a>' : '<span></span>') + (nx ? '<a class="btn" href="#/hymn/' + esc(slug) + '/' + nx[0] + '">' + nx[0] + ' ›</a>' : '<span></span>') + '</nav></article>';
   view.innerHTML = h;
   $('#aaBtn').onclick = textSheet;
+  swipeNav(view, $('.chnav a.btn.out', view), $('.chnav a.btn:not(.out)', view)); ls.set('dm-lasthymn', { slug, num, at: Date.now() });
   $('#hs').onclick = () => share(d.short + ' ' + num + ': ' + hy[1] + '\n\n' + (hy[4].length ? hy[4].map(s => s[1]).join('\n\n') : hy[2]) + '\n\nTrueVine Word', SITE + '/hymns/' + slug + '/' + num);
 }
 
@@ -554,7 +602,7 @@ function pMy(tab) {
 // ── More ────────────────────────────────────────────────────
 function pMore() {
   setHead('More', { root: 1, tab: 'more' });
-  view.innerHTML = '<ul class="list">' + li('#/my', '🔖', 'My Bible', 'Stopped here and highlights') + li('#/image', '🖼️', 'Verse image maker', 'Pictures for WhatsApp Status') + li('#/devs', '📖', 'Past devotionals', 'Every day, archived') + li('#/versions', '⬇️', 'Bible versions', 'Download for offline reading') + li('#/reminders', '⏰', 'Daily reminder', 'Verse of the day each morning') + li('#/settings', '⚙️', 'Settings', 'Light or dark mode, text size, red letters') + '</ul>'
+  view.innerHTML = '<ul class="list">' + li('#/church', '⛪', 'Today in church', ls.get('dm-church', '') ? 'Readings and hymns at ' + (ls.get('dm-church-data', {}).church || ls.get('dm-church', '')) : 'Your church\'s readings and hymns') + li('#/my', '🔖', 'My Bible', 'Stopped here and highlights') + li('#/image', '🖼️', 'Verse image maker', 'Pictures for WhatsApp Status') + li('#/devs', '📖', 'Past devotionals', 'Every day, archived') + li('#/versions', '⬇️', 'Bible versions', 'Download for offline reading') + li('#/reminders', '⏰', 'Daily reminder', 'Verse of the day each morning') + li('#/settings', '⚙️', 'Settings', 'Light or dark mode, text size, red letters') + '</ul>'
     + '<h2>On our website</h2><ul class="list">' + [['💬', 'Ask the Bible (AI)', 'Questions answered with Bible verses', '/ask'], ['🙏', 'Prayer wall', 'Share a request, pray for others', '/prayer-wall'], ['✨', 'Testimonies', 'What God has done', '/testimonies'], ['❓', 'Daily Bible quiz', '5 questions and a weekly league', '/quiz'], ['🧒', 'Kids Bible stories', 'With quizzes and memory verses', '/kids'], ['🎭', 'Drama scripts', 'Free for churches to perform', '/drama'], ['👤', 'Bible characters A–Z', 'Who was who in the Bible', '/characters'], ['🏷️', 'Bible verses by topic', 'Healing, fear, love and more', '/topics'], ['🕊️', 'Prayers', 'For every need and season', '/prayers'], ['🤝', 'Counselling', 'Talk to someone', '/counselling']].map(x => li('', x[0], x[1], x[2], 'web:' + x[3])).join('') + '</ul>'
     + '<h2>About</h2><ul class="list">' + li('', '🌱', 'About TrueVine Word', 'Organised by the youth of KHGM Mercy Seat Parish', 'web:/about') + li('', '✉️', 'Contact us', 'Questions, prayer or partnership', 'web:/contact') + li('', '🔒', 'Privacy policy', '', 'web:/privacy') + '<li><button class="li" id="shareApp"><span class="ic">📣</span><span class="grow"><b>Share the app</b><small>Invite family and friends</small></span>' + ICON.chev + '</button></li></ul><p class="muted small" style="text-align:center;margin-top:18px">TrueVine Word · version ' + (window.DM_VERSION || '1.0') + '</p>';
   bindWeb(); $('#shareApp').onclick = () => share('I read the Bible every day with the TrueVine Word app – KJV, Yoruba, Igbo, Hausa, hymns and devotionals, free.', 'https://play.google.com/store/apps/details?id=com.truevineword.app');
@@ -567,25 +615,43 @@ function pSettings() {
   $('#tv').onclick = () => pickTranslation(pSettings);
 }
 
+// swipe left = next chapter, swipe right = previous (also used by hymns)
+function swipeNav(el, prevA, nextA) {
+  if (el._sw) { el.removeEventListener('touchstart', el._sw[0]); el.removeEventListener('touchend', el._sw[1]); }
+  let x0 = 0, y0 = 0, t0 = 0;
+  const st = e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); };
+  const en = e => {
+    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    if (Date.now() - t0 > 700 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || (window.getSelection && String(window.getSelection()))) return;
+    const a = dx < 0 ? nextA : prevA; if (!a) return;
+    view.classList.add(dx < 0 ? 'sw-l' : 'sw-r'); haptic(); setTimeout(() => { view.classList.remove('sw-l', 'sw-r'); location.hash = a.getAttribute('href'); }, 120);
+  };
+  el.addEventListener('touchstart', st, { passive: true }); el.addEventListener('touchend', en, { passive: true }); el._sw = [st, en];
+}
+function clearSwipe() { if (view._sw) { view.removeEventListener('touchstart', view._sw[0]); view.removeEventListener('touchend', view._sw[1]); view._sw = null; } }
+
 // ── reminders (local notifications, no server needed) ───────
 function pReminders() {
   setHead('Daily reminder', { tab: 'more' });
-  const R = Object.assign({ on: false, time: '06:00' }, ls.get('dm-rem', {}));
-  view.innerHTML = '<div class="card"><div class="opt"><span><b style="color:var(--ink)">Morning verse</b><br><small class="muted">The verse of the day as a notification</small></span><label class="switch"><input type="checkbox" id="ron"' + (R.on ? ' checked' : '') + '><span></span></label></div><div class="opt"><span>Time</span><input type="time" id="rt" value="' + esc(R.time) + '" class="search" style="width:auto;margin:0;min-height:42px"></div></div><p class="muted small">Reminders are set on your phone, so they work even without data.</p>';
-  const save = async () => { R.on = $('#ron').checked; R.time = $('#rt').value || '06:00'; ls.set('dm-rem', R); const ok = await scheduleReminders(true); if (R.on && ok === false) { $('#ron').checked = false; R.on = false; ls.set('dm-rem', R); toast('Please allow notifications for TrueVine Word in your phone settings'); } else toast(R.on ? 'Reminder set for ' + R.time : 'Reminder off'); };
-  $('#ron').onchange = save; $('#rt').onchange = save;
+  const R = Object.assign({ on: false, time: '06:00', streak: false, stime: '20:00' }, ls.get('dm-rem', {}));
+  view.innerHTML = '<div class="card"><div class="opt"><span><b style="color:var(--ink)">Morning verse</b><br><small class="muted">The verse of the day as a notification</small></span><label class="switch"><input type="checkbox" id="ron"' + (R.on ? ' checked' : '') + '><span></span></label></div><div class="opt"><span>Time</span><input type="time" id="rt" value="' + esc(R.time) + '" class="search" style="width:auto;margin:0;min-height:42px"></div></div><div class="card"><div class="opt"><span><b style="color:var(--ink)">Keep my streak 🔥</b><br><small class="muted">A gentle reminder in the evening, only on days you haven\'t read yet</small></span><label class="switch"><input type="checkbox" id="son"' + (R.streak ? ' checked' : '') + '><span></span></label></div><div class="opt"><span>Time</span><input type="time" id="st" value="' + esc(R.stime) + '" class="search" style="width:auto;margin:0;min-height:42px;padding:0 12px;background-image:none"></div></div><p class="muted small">Reminders are set on your phone, so they work even without data.</p>';
+  const save = async () => { R.on = $('#ron').checked; R.time = $('#rt').value || '06:00'; R.streak = $('#son').checked; R.stime = $('#st').value || '20:00'; ls.set('dm-rem', R); const ok = await scheduleReminders(true); if (R.on && ok === false) { $('#ron').checked = false; R.on = false; ls.set('dm-rem', R); toast('Please allow notifications for TrueVine Word in your phone settings'); } else toast(R.on ? 'Reminder set for ' + R.time : 'Reminder off'); };
+  $('#ron').onchange = save; $('#rt').onchange = save; $('#son').onchange = save; $('#st').onchange = save;
 }
 async function scheduleReminders(ask) {
   const LN = plug('LocalNotifications'); if (!LN) return null;
-  const R = Object.assign({ on: false, time: '06:00' }, ls.get('dm-rem', {}));
+  const R = Object.assign({ on: false, time: '06:00', streak: false, stime: '20:00' }, ls.get('dm-rem', {}));
   try {
     const pend = await LN.getPending(); if (pend.notifications.length) await LN.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
-    if (!R.on) return true;
+    if (!R.on && !R.streak) return true;
     let perm = await LN.checkPermissions(); if (perm.display !== 'granted' && ask) perm = await LN.requestPermissions(); if (perm.display !== 'granted') return false;
     try { await LN.createChannel({ id: 'daily', name: 'Daily verse', description: 'Verse of the day each morning', importance: 4 }); } catch (e) {}
     const [hh, mm] = R.time.split(':').map(Number), T = ls.get('dm-today', null), list = [], now = new Date();
     const byDate = {}; if (T) { byDate[T.date] = { ref: T.votd.ref, text: T.votd.kjv }; (T.next || []).forEach(n => { byDate[n.date] = n; }); }
-    for (let i = 0; i < 30; i++) {
+    if (R.streak) { const [sh, sm] = R.stime.split(':').map(Number), read = new Set(ls.get('dmb-days', []));
+      for (let i = 0; i < 14; i++) { const d = new Date(now); d.setDate(d.getDate() + i); d.setHours(sh, sm, 0, 0); if (d <= now || read.has(ymd(d))) continue; const n = streak();
+        list.push({ id: 2000 + i, channelId: 'daily', title: n ? 'Keep your ' + n + '-day streak 🔥' : 'A few minutes with God\'s word?', body: 'You haven\'t read today yet. Open TrueVine Word and read a chapter.', schedule: { at: d, allowWhileIdle: true }, extra: { go: '#/bible' } }); } }
+    for (let i = 0; i < 30 && R.on; i++) {
       const d = new Date(now); d.setDate(d.getDate() + i); d.setHours(hh, mm, 0, 0); if (d <= now) continue;
       const v = byDate[ymd(d)];
       list.push({ id: 1000 + i, channelId: 'daily', title: v ? 'Verse of the day · ' + v.ref : 'Your daily word is ready', body: v ? v.text : 'Open today\'s verse and devotional.', largeBody: v ? v.text : undefined, schedule: { at: d, allowWhileIdle: true }, extra: { go: '#/today' } });
@@ -635,7 +701,7 @@ async function shareCanvas(cv, ref) {
 
 // ── start ───────────────────────────────────────────────────
 async function start() {
-  applySet();
+  applySet(); setTimeout(contBar, 600);
   await meta();
   if (!location.hash) location.hash = '#/today'; else route();
   refreshMeta();
@@ -645,6 +711,9 @@ async function start() {
     const r = (location.hash.replace(/^#\/?/, '') || 'today').split('/')[0];
     if (r === 'today') App.exitApp(); else if (TABS[r]) location.hash = '#/today'; else history.back();
   });
+  // opened from the home screen widget (truevine://open/#/read/…)
+  const openUrl = u => { const m = String(u || '').match(/^truevine:\/\/open\/(#\/.*)$/); if (m) location.hash = m[1]; };
+  if (App) { App.getLaunchUrl().then(r => r && openUrl(r.url)).catch(() => {}); App.addListener('appUrlOpen', e => openUrl(e.url)); }
   if (App) App.addListener('resume', () => { const T = ls.get('dm-today', null); if (!T || T.date !== ymd()) { if ((location.hash || '#/today').startsWith('#/today')) route(); } });
   const LN = plug('LocalNotifications');
   if (LN) LN.addListener('localNotificationActionPerformed', a => { const go = a && a.notification && a.notification.extra && a.notification.extra.go; if (go) location.hash = go; });

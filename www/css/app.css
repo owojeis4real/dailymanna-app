@@ -308,3 +308,13 @@ textarea.search{background-image:none;padding:14px 16px}
 .votd::before{left:auto;right:16px;top:-14px}
 .vbv .reader .v sup{top:1.05em}
 @media (max-width:370px){#top .iconbtn{width:38px}#themeBtn,#srchBtn{margin-left:2px}#top h1{font-size:19px}}
+/* continue bar + swipe feedback */
+#contbar{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:19;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 10px;border-radius:18px;background:var(--forest);color:#fff;text-decoration:none;box-shadow:0 14px 30px -12px rgba(16,32,26,.55);animation:up .25s ease-out}
+.dark #contbar{background:#1c3a2d;border:1px solid #2a4b3c}
+#contbar .cb-ic{width:38px;height:38px;border-radius:12px;background:rgba(226,178,90,.18);display:grid;place-items:center;flex:none}
+#contbar .cb-ic svg{width:20px;height:20px;fill:none;stroke:#e9c27a;stroke-width:2}
+#contbar .cb-t{flex:1;min-width:0}#contbar small{display:block;font:700 11px/1.2 var(--sans);letter-spacing:.05em;color:#e9c27a}#contbar b{display:block;font:600 15.5px/1.3 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#contbar .chev{stroke:#fff}
+body:has(#contbar:not([hidden])) #view{padding-bottom:96px}
+@media (min-width:700px){#contbar{left:50%;right:auto;width:480px;transform:translateX(-50%)}}
+#view.sw-l{transform:translateX(-14px);opacity:.6;transition:.12s}#view.sw-r{transform:translateX(14px);opacity:.6;transition:.12s}
