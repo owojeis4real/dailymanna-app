@@ -132,8 +132,8 @@ async function chapter(t, b, c) {
     return { v: B.b[b][c - 1], wj, offline: true };
   }
   const key = 'ch-' + t + '-' + b + '-' + c;
-  try { const r = await getJSON(API + 'chapter/' + t + '/' + b + '/' + c, 10000); const v = []; Object.keys(r.v).forEach(k => { v[+k - 1] = r.v[k]; }); const o = { v, wj: r.wj || {} }; ls.set(key, o); return o; }
-  catch (e) { const o = ls.get(key, null); if (o) return o; return null; }
+  try { const r = await getJSON(API + 'chapter/' + t + '/' + b + '/' + c, 10000); const v = []; Object.keys(r.v).forEach(k => { v[+k - 1] = r.v[k]; }); const o = { v, wj: r.wj || {}, at: Date.now() }; ls.set(key, o); return o; }
+  catch (e) { const o = ls.get(key, null); if (o && !(trName(t).online && !(o.at > Date.now() - 30 * 86400000))) return o; return null; }   // online Bibles (NIV…): a saved copy is kept at most 30 days (licence)
 }
 async function wjChapter(t, b, c) {                // words of Jesus for a saved/built-in Bible that has none – asked once from the website, then kept
   const key = 'wj-' + t + '-' + b + '-' + c, have = ls.get(key, null);
@@ -305,9 +305,10 @@ function pVersions() {
   const dl = downloaded();
   view.innerHTML = '<p class="muted">Download a version once and read it anywhere, even with no data. Each one is about 2–6 MB, so use Wi-Fi if you can.</p><ul class="list">' + META.translations.map(t => {
     const has = dl.includes(t.id), kjv = t.id === 'kjv';
+    if (t.online) return '<li><div class="li" style="display:flex;align-items:center;gap:12px;padding:12px 16px"><span class="grow"><b>' + esc(t.abbr) + ' · ' + esc(t.name) + '</b><small>Online – read with internet (cannot be downloaded)</small></span><span class="pill">Online</span></div></li>';
     return '<li><div class="li" style="display:flex;align-items:center;gap:12px;padding:12px 16px"><span class="grow"><b>' + esc(t.abbr) + ' · ' + esc(t.name) + '</b><small>' + (has ? 'Saved on this phone' : kjv ? 'Built in · download to add red letters' : 'Not downloaded') + '</small></span>'
       + (has && !kjv ? '<button class="btn small out" data-rm="' + esc(t.id) + '">Remove</button>' : '<button class="btn small" data-dl="' + esc(t.id) + '">' + (has ? 'Update' : 'Download') + '</button>') + '</div></li>';
-  }).join('') + '</ul><p class="credit">Public-domain texts and texts used under Creative Commons licences. See each version for its credit line.</p>';
+  }).join('') + '</ul><p class="credit">Public-domain texts and texts used under Creative Commons licences. Online versions (NIV and others) are shown by permission through API.Bible. See each version for its credit line.</p>';
   $$('[data-dl]').forEach(b => b.onclick = async () => { if (await downloadBible(b.dataset.dl, b)) pVersions(); });
   $$('[data-rm]').forEach(b => b.onclick = async () => { await idb.del('bible-' + b.dataset.rm); delete BIBLES[b.dataset.rm]; ls.set('dm-dl', downloaded().filter(x => x !== b.dataset.rm)); if (S.t === b.dataset.rm) { S.t = 'kjv'; saveSet(); } pVersions(); });
 }
@@ -339,6 +340,7 @@ async function pRead(b, c, focus) {
   $$('.v', view).forEach(el => el.onclick = () => toggleVerse(+el.dataset.v, el));
   $('#trBtn').onclick = () => pickTranslation(() => pRead(b, c));
   $('#aaBtn').onclick = textSheet;
+  if (trName(S.t).online) $('#lsBtn').hidden = true;   // licence: copyrighted Bibles may not be read aloud by the phone
   $('#lsBtn').onclick = () => listen(b, c, ch);
   const dn = $('#dlNow'); if (dn) dn.onclick = async () => { if (await downloadBible(S.t, dn)) pRead(b, c); };
   const posKey = b + '.' + c, POS = ls.get('dm-pos', {});
