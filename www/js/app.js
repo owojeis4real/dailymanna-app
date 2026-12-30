@@ -237,19 +237,49 @@ function bindWeb() { $$('[data-web]', view).forEach(b => b.onclick = () => openW
 
 // ── Bible: books and chapters ───────────────────────────────
 async function pBooks() {
+  // One list in Bible order (Old Testament, then New Testament), like a printed Bible. Tapping a book opens its chapters
+  // right there; tapping a chapter shows its verse numbers; tapping a verse opens the reader at that verse.
   setHead('Bible', { root: 1, tab: 'bible', actions: '<button class="iconbtn txt" id="trBtn">' + esc(trName(S.t).abbr) + '</button>' });
-  const tab = ls.get('dm-testament', 'OT');
-  const draw = () => {
-    const tb = ls.get('dm-testament', 'OT');
-    const list = META.books.filter(b => (tb === 'OT' ? b[0] < 40 : b[0] >= 40));
-    $('#bl').innerHTML = list.map(b => '<a href="#/book/' + b[0] + '">' + esc(b[1]) + '<small>' + b[2] + ' chapter' + (b[2] > 1 ? 's' : '') + '</small></a>').join('');
-    $$('.seg button').forEach(x => x.classList.toggle('on', x.dataset.t === tb));
+  const read = new Set(ls.get('dm-read', []));
+  let openB = 0;
+  const row = B => '<div class="bk" id="bk' + B[0] + '"><button class="bkh" data-b="' + B[0] + '"><span>' + esc(B[1]) + '</span><small>' + B[2] + ' chapter' + (B[2] > 1 ? 's' : '') + '</small><i class="chev"></i></button><div class="bkp"></div></div>';
+  const draw = (q = '') => {
+    q = q.trim().toLowerCase(); const name = q.replace(/\s*\d+[:\s\d-]*$/, '') || q;
+    const match = b => !q || b[1].toLowerCase().includes(name);
+    const ot = META.books.filter(b => b[0] < 40 && match(b)), nt = META.books.filter(b => b[0] >= 40 && match(b));
+    let h = '';
+    if (ot.length) h += '<p class="label testa" id="tOT">The Old Testament <small>' + ot.length + ' book' + (ot.length > 1 ? 's' : '') + '</small></p>' + ot.map(row).join('');
+    if (nt.length) h += '<p class="label testa" id="tNT">The New Testament <small>' + nt.length + ' book' + (nt.length > 1 ? 's' : '') + '</small></p>' + nt.map(row).join('');
+    $('#bl').innerHTML = h || '<p class="muted">Press Enter to open “' + esc(q) + '”.</p>';
+    openB = 0;
   };
-  view.innerHTML = '<input class="search" id="q" type="search" placeholder="Type a book or reference, e.g. John 3:16" autocomplete="off"><div class="seg"><button data-t="OT">Old Testament</button><button data-t="NT">New Testament</button></div><div class="books" id="bl"></div>';
-  $$('.seg button').forEach(x => x.onclick = () => { ls.set('dm-testament', x.dataset.t); draw(); });
-  draw(); void tab;
+  const under = el => { const bar = $('#bbar'); view.scrollTo({ top: Math.max(0, el.offsetTop - (bar ? bar.offsetHeight : 0) - 10), behavior: 'smooth' }); };
+  const chapters = b => {
+    const B = bk(b), p = $('#bk' + b + ' .bkp'); let g = '';
+    for (let i = 1; i <= B[2]; i++) g += '<button data-c="' + i + '"' + (read.has(b + '.' + i) ? ' class="read"' : '') + '>' + i + '</button>';
+    p.innerHTML = '<div class="bkbar"><span>Choose a chapter</span></div><div class="grid">' + g + '</div>';
+    $$('[data-c]', p).forEach(x => x.onclick = () => verses(b, +x.dataset.c));
+  };
+  const verses = (b, c) => {
+    const B = bk(b), p = $('#bk' + b + ' .bkp'), n = ((META.verses || {})[b] || [])[c - 1] || 0;
+    if (!n) return (location.hash = '#/read/' + b + '/' + c);
+    let g = ''; for (let i = 1; i <= n; i++) g += '<button data-v="' + i + '">' + i + '</button>';
+    p.innerHTML = '<div class="bkbar"><button class="back">‹ Chapters</button><span>' + esc(B[1]) + ' ' + c + ' · choose a verse</span><a href="#/read/' + b + '/' + c + '">Read all</a></div><div class="grid">' + g + '</div>';
+    $('.back', p).onclick = () => chapters(b);
+    $$('[data-v]', p).forEach(x => x.onclick = () => (location.hash = '#/read/' + b + '/' + c + '/' + x.dataset.v));
+  };
+  view.innerHTML = '<div class="bsticky" id="bbar"><input class="search" id="q" type="search" placeholder="Type a book or reference, e.g. John 3:16" autocomplete="off"><div class="seg mini jump"><button data-j="tOT">Old Testament</button><button data-j="tNT">New Testament</button></div></div><div class="blist" id="bl"></div>';
+  draw();
+  $('#bl').onclick = e => {
+    const h = e.target.closest('.bkh'); if (!h) return;
+    const b = +h.dataset.b, box = h.parentNode, was = openB === b;
+    $$('.bk.open', view).forEach(x => { x.classList.remove('open'); $('.bkp', x).innerHTML = ''; });
+    openB = was ? 0 : b; if (was) return;
+    box.classList.add('open'); chapters(b); under(box);
+  };
+  $$('.jump button').forEach(x => x.onclick = () => { if ($('#q').value) { $('#q').value = ''; draw(); } const el = $('#' + x.dataset.j); if (el) under(el); });
   $('#q').onkeydown = e => { if (e.key === 'Enter') goRef(e.target.value); };
-  $('#q').oninput = e => { const q = e.target.value.trim().toLowerCase(); if (!q) return draw(); const m = META.books.filter(b => b[1].toLowerCase().includes(q.replace(/\s*\d+[:\s\d-]*$/, '') || q)); $('#bl').innerHTML = m.map(b => '<a href="#/book/' + b[0] + '">' + esc(b[1]) + '<small>' + b[2] + ' chapters</small></a>').join('') || '<p class="muted">Press Enter to open “' + esc(e.target.value) + '”.</p>'; };
+  $('#q').oninput = e => draw(e.target.value);
   $('#trBtn').onclick = () => pickTranslation(() => pBooks());
 }
 function parseRef(s) {
