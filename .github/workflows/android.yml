@@ -50,16 +50,16 @@ jobs:
           # Google Play "DEX code optimization": shrink and obfuscate the release build with R8
           sed -i 's/minifyEnabled false/minifyEnabled true/' android/app/build.gradle
           cat >> android/app/proguard-rules.pro <<'PRO'
-# Capacitor: the web app calls plugins by name, so plugin classes and their methods must keep their names
--keep class com.getcapacitor.** { *; }
--keep @com.getcapacitor.annotation.CapacitorPlugin public class * { *; }
--keepclassmembers class * { @com.getcapacitor.PluginMethod public <methods>; }
--keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
--keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable
-# the app's own classes (home screen widget etc.)
--keep class com.truevineword.app.** { *; }
--dontwarn org.slf4j.**
-PRO
+          # Capacitor: the web app calls plugins by name, so plugin classes and their methods must keep their names
+          -keep class com.getcapacitor.** { *; }
+          -keep @com.getcapacitor.annotation.CapacitorPlugin public class * { *; }
+          -keepclassmembers class * { @com.getcapacitor.PluginMethod public <methods>; }
+          -keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+          -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable
+          # the app's own classes (home screen widget etc.)
+          -keep class com.truevineword.app.** { *; }
+          -dontwarn org.slf4j.**
+          PRO
           grep -n "minifyEnabled" android/app/build.gradle
 
       - name: App icon and splash screen
