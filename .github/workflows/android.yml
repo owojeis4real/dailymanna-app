@@ -47,6 +47,20 @@ jobs:
           cp -r native/android/res/. android/app/src/main/res/
           sed -i 's#</application>#    <receiver android:name=".VerseWidget" android:exported="true" android:label="Verse of the day">\n            <intent-filter>\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n                <action android:name="android.intent.action.DATE_CHANGED" />\n            </intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/verse_widget_info" />\n        </receiver>\n    </application>#' android/app/src/main/AndroidManifest.xml
           grep -n "VerseWidget" android/app/src/main/AndroidManifest.xml
+          # Google Play "DEX code optimization": shrink and obfuscate the release build with R8
+          sed -i 's/minifyEnabled false/minifyEnabled true/' android/app/build.gradle
+          cat >> android/app/proguard-rules.pro <<'PRO'
+# Capacitor: the web app calls plugins by name, so plugin classes and their methods must keep their names
+-keep class com.getcapacitor.** { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin public class * { *; }
+-keepclassmembers class * { @com.getcapacitor.PluginMethod public <methods>; }
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable
+# the app's own classes (home screen widget etc.)
+-keep class com.truevineword.app.** { *; }
+-dontwarn org.slf4j.**
+PRO
+          grep -n "minifyEnabled" android/app/build.gradle
 
       - name: App icon and splash screen
         run: npm run assets
@@ -94,3 +108,10 @@ jobs:
         with:
           name: truevineword-play-store
           path: out/
+
+      - name: Upload R8 mapping file (Play Console → App bundle explorer → Downloads → ReTrace mapping file)
+        uses: actions/upload-artifact@v4
+        with:
+          name: truevineword-mapping
+          path: android/app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: ignore
